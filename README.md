@@ -59,6 +59,13 @@ Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaF
 | `/lbf selftest` | Tries every setting for about 40 seconds and lists any error (`/lbf selftest stop` ends it) |
 | `/lbf help` | Lists the commands |
 
+## FAQ
+
+- **Which time to die (TTD) addon works in WoW Forever?** Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1), no other addons needed.
+- **How do I see when a boss will die in WoW Forever?** Put the boss in your target or focus: Last Breath Forever shows its seconds next to the frame, and the last seconds turn red, so you can keep the cooldown, trinket or potion for the finish.
+- **Which mob of a pull dies first?** Switch on the enemy nameplates: Last Breath Forever shows the seconds above or beside every enemy's nameplate that is being hit.
+- **Is it exact?** No: an estimate from the fight so far, close in the last part of a fight, off by more when the damage suddenly changes.
+
 ## Install
 
 With the [CurseForge](https://www.curseforge.com/wow/addons/last-breath-forever) app, or unzip into `World of Warcraft/_forever_/Interface/AddOns/` (folder `LastBreathForever`).

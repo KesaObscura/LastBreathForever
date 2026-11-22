@@ -53,6 +53,9 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 
 ## FAQ
 
+- **Which time to die (TTD) addon works in WoW Forever?** Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1), no other addons needed.
+- **How do I see when a boss will die in WoW Forever?** Put the boss in your target or focus: Last Breath Forever shows its seconds next to the frame, and the last seconds turn red, so you can keep the cooldown, trinket or potion for the finish.
+- **Which mob of a pull dies first?** Switch on the enemy nameplates: Last Breath Forever shows the seconds above or beside every enemy's nameplate that is being hit.
 - **Is it exact?** No addon can be exact here: the number is an estimate from the fight so far. It is close in the last part of a fight and can be off by a lot when the damage suddenly changes.
 - **Why is there no number at the start of a fight?** The first seconds of a pull say too little (the tank alone, then the group). A number that is three times too high would cost you a cooldown; the dim icon says the addon is counting.
 - **Does it work in WoW Classic Era, Hardcore or retail?** No. It is made for World of Warcraft: Forever (client 1.60.1) and its addon rules.
