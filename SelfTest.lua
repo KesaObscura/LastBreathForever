@@ -6,7 +6,7 @@ local _, ns = ...
 do
   local STEP = 0.5 -- seconds per step: a full update of the seconds and a few frames
   -- what a step may change (unlocking the frames is left out: it moves things under the mouse)
-  local KEYS = { "scale", "icon", "limit", "urgent", "elite", "focus", "focusSame", "plates",
+  local KEYS = { "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
     "allPlates", "plateSame", "plateAt", "plateY", "plateX", "language" }
   -- settings no step changes, on purpose
   local SKIP = { locked = true }
@@ -46,6 +46,7 @@ do
       add(prefix .. ".scale=0.5", function(db) on(db) cfg(db).scale = 0.5 end)
       add(prefix .. ".scale=3", function(db) on(db) cfg(db).scale = 3 end)
       add(prefix .. ".icon flipped", function(db) on(db) cfg(db).icon = not cfg(db).icon end)
+      add(prefix .. ".tilde flipped", function(db) on(db) cfg(db).tilde = not cfg(db).tilde end)
       add(prefix .. ".elite flipped", function(db) on(db) cfg(db).elite = not cfg(db).elite end)
       for _, v in ipairs(limits) do
         add(prefix .. ".limit=" .. v, function(db) on(db) cfg(db).limit = v end)
@@ -81,7 +82,7 @@ do
     end
     add("all frames smallest, always, red 60 s", function(db)
       all(db, true)
-      for _, c in ipairs({ db, db.f, db.p }) do c.scale, c.icon, c.urgent = 0.5, false, 60 end
+      for _, c in ipairs({ db, db.f, db.p }) do c.scale, c.icon, c.tilde, c.urgent = 0.5, false, false, 60 end
       db.limit, db.f.limit, db.p.limit = 0, 0, 90
     end)
     add("all frames biggest, icons, 10 min", function(db)

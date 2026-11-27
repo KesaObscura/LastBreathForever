@@ -42,6 +42,7 @@ local DEFAULTS = {
   locked = true,
   scale = 1,       -- size of the seconds and the icon
   icon = true,
+  tilde = true,    -- "~" before the seconds (they are an estimate)
   limit = 300,     -- seconds: show from here down (0 = always)
   urgent = 10,     -- seconds: red from here down (0 = off)
   elite = false,   -- only elite, rare and boss targets
@@ -56,7 +57,7 @@ local DEFAULTS = {
   language = "auto", -- "auto" = the game's language, else one of ns.LANGUAGES
 }
 ns.DEFAULTS = DEFAULTS
-ns.LOOK = { "scale", "icon", "limit", "urgent", "elite" } -- what each frame can have of its own
+ns.LOOK = { "scale", "icon", "tilde", "limit", "urgent", "elite" } -- what each frame can have of its own
 
 local db
 local function Print(fmt, ...)
@@ -135,7 +136,7 @@ local function InitDB()
   look(db.f)
   if type(db.p) ~= "table" then
     -- small, plain numbers over the nameplates: only the last half minute, red at 5 s
-    db.p = { scale = 0.6, icon = false, limit = 30, urgent = 5, elite = false }
+    db.p = { scale = 0.6, icon = false, tilde = true, limit = 30, urgent = 5, elite = false }
   end
   if type(db.plateY) ~= "number" or math.abs(db.plateY) > ns.PLATE_Y then db.plateY = DEFAULTS.plateY end
   if type(db.plateX) ~= "number" or math.abs(db.plateX) > ns.PLATE_X then db.plateX = DEFAULTS.plateX end
@@ -606,6 +607,13 @@ ns.Cfg = Cfg
 -- the point of the seconds and the point of the nameplate they are fixed to
 local PLATE_POINTS = { TOP = { "BOTTOM", "TOP" }, RIGHT = { "LEFT", "RIGHT" }, LEFT = { "RIGHT", "LEFT" } }
 
+-- a text format with or without the "~" in front (every format starts with it)
+local function Fmt(fmt, cfg)
+  if cfg.tilde then return fmt end
+  return (fmt:gsub("^~", ""))
+end
+ns.Fmt = Fmt
+
 local function Place(v)
   local hud = v.hud
   local scale = Cfg(v).scale
@@ -811,7 +819,7 @@ ApplyView = function(v)
     v.sampleIcon:SetShown(cfg.icon)
     v.sample:ClearAllPoints()
     v.sample:SetPoint(point, v.hud, point, x, 0)
-    v.sample:SetText(string.format(L.fmtSec, 12))
+    v.sample:SetText(string.format(Fmt(L.fmtSec, cfg), 12))
     for _, c in ipairs(v.cells) do
       -- the seconds sit inside a track's frames, not inside the frame on screen: they get
       -- the frame's size themselves
@@ -965,7 +973,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
   ttdCurve:AddPoint(1, CAP)
   local ok, seconds = Percent(unit, ttdCurve)
   if not ok then return false end
-  local okT, text = pcall(string.format, L.fmtSec, seconds)
+  local okT, text = pcall(string.format, Fmt(L.fmtSec, cfg), seconds)
   if not okT then return false end
   Text("textN", text)
   Text("textU", text)
@@ -1011,7 +1019,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
       local okM, m = Percent(unit, minCurve)
       local okD, d = Percent(unit, tenCurve)
       if not (okM and okD) then return false end
-      local okL, txt = pcall(string.format, L.fmtMss, m, d)
+      local okL, txt = pcall(string.format, Fmt(L.fmtMss, cfg), m, d)
       if not okL then return false end
       Text("textL", txt)
       if limit > MINUTES then
@@ -1023,7 +1031,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
         end
         local okN, n = Percent(unit, minCurve)
         if not okN then return false end
-        local okT2, txt2 = pcall(string.format, L.fmtMin, n)
+        local okT2, txt2 = pcall(string.format, Fmt(L.fmtMin, cfg), n)
         if not okT2 then return false end
         Text("textM", txt2)
       end

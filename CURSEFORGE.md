@@ -33,7 +33,7 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left (5 minutes by default), or always.
 - **Last seconds in red**: off, 5, 10, 15, 20, 30 or 45 s, or 1 min.
-- **Only elites and bosses**, **size**, **icon**.
+- **Only elites and bosses**, **size**, **icon**, the **"~"** before the seconds (on by default: the seconds are an estimate).
 - **Nameplates:** count enemies that are not your target, seconds above every nameplate, their own size and rules (from 30 s, 1 min or 1:30), above, right or left of the nameplate, moved up, down, left or right to fit your nameplate addon.
 - **Language**: your game's language or any of the 9; the window opens where you left it.
 - Unlock the frames to drag them anywhere; a fight locks them again.

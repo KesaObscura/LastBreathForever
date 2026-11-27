@@ -306,7 +306,7 @@ test("settings: every control has a tooltip, also the greyed-out ones", function
   ns.ToggleOptions()
   local win = ns.optionsWindow
   assert(win and win:IsShown())
-  assert(#win.controls == 52, "controls: " .. #win.controls)
+  assert(#win.controls == 55, "controls: " .. #win.controls)
   local py = win.widgets.plateY
   py.plus.scripts.OnClick(py.plus)
   assert(ns.db.plateY == 8, "height: steps of 2")
@@ -1014,6 +1014,29 @@ test("nameplates: a broken saved place or offset goes back to the default", func
   assert(ns.db.plateAt == "LEFT" and ns.db.plateX == -100 and ns.db.plateY == 60, "the ends are kept")
 end)
 
+test('"~" before the seconds can be switched off, for each frame on its own', function()
+  local ns = fresh({ db = { limit = 0 } })
+  assert(ns.db.tilde == true and ns.db.f.tilde == true and ns.db.p.tilde == true, "on by default")
+  assert(ns.Fmt(ns.L.fmtSec, { tilde = true }) == "~%.0f s")
+  assert(ns.Fmt(ns.L.fmtSec, { tilde = false }) == "%.0f s")
+  assert(ns.Fmt(ns.L.fmtMss, { tilde = false }) == "%d:%d0" and ns.Fmt(ns.L.fmtMin, { tilde = false }) == "%d min")
+  -- a fight: the target's seconds without "~"
+  ns.db.tilde = false
+  local b = mob("b")
+  M.target, M.hp = b, 1 M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  b.fighting = true
+  for _ = 1, 12 do b.hp = b.hp - 0.02 M.hp = b.hp M.hit(b) M.tick(1, 0) end
+  local seen
+  for _, f in ipairs(M.frames) do
+    if f.kind == "FontString" and f.GetText and f:GetText() and M.visible(f) then
+      local t = M.reveal(f:GetText())
+      if type(t) == "string" and t:find("%d+ s$") then seen = t end
+    end
+  end
+  assert(seen and not seen:find("~"), "seconds without ~: " .. tostring(seen))
+end)
+
 test("a big pull never stalls a frame: the work is spread over frames, a cycle every 0.4 s", function()
   local ns = fresh({ db = { limit = 0, plateSame = true }, cycle = true })
   local ms = 0
@@ -1105,10 +1128,10 @@ end)
 
 local function settingsOf(db)
   local t = {}
-  for _, k in ipairs({ "scale", "icon", "limit", "urgent", "elite", "focus", "focusSame", "plates",
+  for _, k in ipairs({ "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
                        "allPlates", "plateSame", "plateAt", "plateY", "plateX", "language" }) do t[k] = tostring(db[k]) end
   for _, g in ipairs({ "f", "p" }) do
-    for _, k in ipairs({ "scale", "icon", "limit", "urgent", "elite" }) do t[g .. k] = tostring(db[g][k]) end
+    for _, k in ipairs({ "scale", "icon", "tilde", "limit", "urgent", "elite" }) do t[g .. k] = tostring(db[g][k]) end
   end
   return t
 end

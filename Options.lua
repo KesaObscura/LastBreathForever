@@ -362,11 +362,14 @@ Build = function()
     local icon = Check(win, L.optIcon, L.tipIcon, function() return cfg().icon end,
       function(v) cfg().icon = v; changed() end, enabledIf)
     at(icon, 28)
+    local tilde = Check(win, L.optTilde, L.tipTilde, function() return cfg().tilde end,
+      function(v) cfg().tilde = v; changed() end, enabledIf)
+    at(tilde, 28)
     local elite = Check(win, L.optElite, L.tipElite, function() return cfg().elite end,
       function(v) cfg().elite = v end, enabledIf)
     at(elite, 28)
     local list = { size.minus, size.plus, size.tipArea, limit.minus, limit.plus, limit.tipArea,
-      urgent.minus, urgent.plus, urgent.tipArea, icon, elite }
+      urgent.minus, urgent.plus, urgent.tipArea, icon, tilde, elite }
     control(unpack(list))
     return y, list
   end

@@ -43,7 +43,7 @@ Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaF
   frame's settings or its own. **Healers**: put the boss in your focus, and its seconds stay on
   screen while an ally is your target.
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left, or always.
-- **Only elites and bosses**, size, icon, position: settings in three columns, target, focus and nameplates.
+- **Only elites and bosses**, size, icon, the "~" before the seconds, position: settings in three columns, target, focus and nameplates.
 - **9 languages**: English, Deutsch, Español (EU and AL), Français, Русский, 한국어, Português,
   简体中文, 繁體中文. The addon follows your game language, or choose one in the settings.
 
