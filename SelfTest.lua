@@ -6,8 +6,8 @@ local _, ns = ...
 do
   local STEP = 0.5 -- seconds per step: a full update of the seconds and a few frames
   -- what a step may change (unlocking the frames is left out: it moves things under the mouse)
-  local KEYS = { "scale", "icon", "limit", "urgent", "elite", "focus", "focusSame", "plates",
-    "allPlates", "plateSame", "plateY", "language" }
+  local KEYS = { "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
+    "allPlates", "plateSame", "plateAt", "plateY", "plateX", "language" }
   -- settings no step changes, on purpose
   local SKIP = { locked = true }
   ns.SELFTEST_KEYS, ns.SELFTEST_SKIP = KEYS, SKIP
@@ -46,6 +46,7 @@ do
       add(prefix .. ".scale=0.5", function(db) on(db) cfg(db).scale = 0.5 end)
       add(prefix .. ".scale=3", function(db) on(db) cfg(db).scale = 3 end)
       add(prefix .. ".icon flipped", function(db) on(db) cfg(db).icon = not cfg(db).icon end)
+      add(prefix .. ".tilde flipped", function(db) on(db) cfg(db).tilde = not cfg(db).tilde end)
       add(prefix .. ".elite flipped", function(db) on(db) cfg(db).elite = not cfg(db).elite end)
       for _, v in ipairs(limits) do
         add(prefix .. ".limit=" .. v, function(db) on(db) cfg(db).limit = v end)
@@ -62,8 +63,15 @@ do
     for _, k in ipairs({ "focus", "focusSame", "plates", "allPlates", "plateSame" }) do
       add(k .. " flipped", function(db) db[k] = not db[k] end)
     end
-    add("plateY=-20", function(db) db.plates, db.allPlates, db.plateY = true, true, -20 end)
-    add("plateY=60", function(db) db.plates, db.allPlates, db.plateY = true, true, 60 end)
+    local function plates(db) db.plates, db.allPlates = true, true end
+    for _, at in ipairs(ns.PLATE_AT) do
+      add("plateAt=" .. at, function(db) plates(db) db.plateAt = at end)
+    end
+    for _, k in ipairs({ "plateY", "plateX" }) do
+      local max = k == "plateY" and ns.PLATE_Y or ns.PLATE_X
+      add(k .. "=-" .. max, function(db) plates(db) db[k] = -max end)
+      add(k .. "=" .. max, function(db) plates(db) db[k] = max end)
+    end
     for _, l in ipairs(ns.LANGUAGES) do
       add("language=" .. l.code, function(db) db.language = l.code end)
     end
@@ -74,7 +82,7 @@ do
     end
     add("all frames smallest, always, red 60 s", function(db)
       all(db, true)
-      for _, c in ipairs({ db, db.f, db.p }) do c.scale, c.icon, c.urgent = 0.5, false, 60 end
+      for _, c in ipairs({ db, db.f, db.p }) do c.scale, c.icon, c.tilde, c.urgent = 0.5, false, false, 60 end
       db.limit, db.f.limit, db.p.limit = 0, 0, 90
     end)
     add("all frames biggest, icons, 10 min", function(db)
@@ -89,6 +97,14 @@ do
     add("only elites and bosses everywhere", function(db)
       all(db, true)
       db.elite, db.f.elite, db.p.elite = true, true, true
+    end)
+    add("nameplates right, far down and right, biggest", function(db)
+      all(db, true)
+      db.plateAt, db.plateY, db.plateX, db.p.scale = "RIGHT", -ns.PLATE_Y, ns.PLATE_X, 3
+    end)
+    add("nameplates left, far up and left, smallest, follow the target", function(db)
+      all(db, false)
+      db.plateAt, db.plateY, db.plateX, db.scale = "LEFT", ns.PLATE_Y, -ns.PLATE_X, 0.5
     end)
     add("nameplates counted but not shown", function(db)
       db.plates, db.allPlates = true, false

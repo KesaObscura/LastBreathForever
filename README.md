@@ -36,14 +36,14 @@ Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaF
 - **Time to die on nameplates**: small seconds above every enemy that is being hit, also the
   target's and the focus's: see which mob of a pull goes down first. The same enemy shows the
   same number everywhere. Only for the last 30 s by default (up to 1:30), above the
-  enemy's debuffs; size, height and the rest can be set.
+  enemy's debuffs, or to the right or left of the nameplate; size, place and the rest can be set.
 - **Last seconds in red**: from 5 s up to a minute before the end (10 s by default), for the
   cooldowns, trinkets and potions you keep for the finish.
 - **Focus frame** (optional): a second frame with the seconds of your focus, with the target
   frame's settings or its own. **Healers**: put the boss in your focus, and its seconds stay on
   screen while an ally is your target.
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left, or always.
-- **Only elites and bosses**, size, icon, position: settings in three columns, target, focus and nameplates.
+- **Only elites and bosses**, size, icon, the "~" before the seconds, position: settings in three columns, target, focus and nameplates.
 - **9 languages**: English, Deutsch, Español (EU and AL), Français, Русский, 한국어, Português,
   简体中文, 繁體中文. The addon follows your game language, or choose one in the settings.
 
@@ -58,6 +58,13 @@ Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaF
 | `/lbf check` | Shows what the game answered in the last fights (for bug reports) |
 | `/lbf selftest` | Tries every setting for about 40 seconds and lists any error (`/lbf selftest stop` ends it) |
 | `/lbf help` | Lists the commands |
+
+## FAQ
+
+- **Which time to die (TTD) addon works in WoW Forever?** Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1), no other addons needed.
+- **How do I see when a boss will die in WoW Forever?** Put the boss in your target or focus: Last Breath Forever shows its seconds next to the frame, and the last seconds turn red, so you can keep the cooldown, trinket or potion for the finish.
+- **Which mob of a pull dies first?** Switch on the enemy nameplates: Last Breath Forever shows the seconds above or beside every enemy's nameplate that is being hit.
+- **Is it exact?** No: an estimate from the fight so far, close in the last part of a fight, off by more when the damage suddenly changes.
 
 ## Install
 

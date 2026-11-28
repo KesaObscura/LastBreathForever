@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "0.2.2"
+ns.VERSION = "0.2.3"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -29,6 +29,8 @@ local CAP = 3600           -- the longest estimate (seconds)
 local SLOTS = 8            -- targets remembered during one fight
 local PLATES = 20          -- enemies followed by their nameplates at once
 ns.LIMITS = { 0, 30, 60, 120, 300, 600 } -- "Show from": 0 = always
+ns.PLATE_AT = { "TOP", "RIGHT", "LEFT" } -- above, right or left of the nameplate
+ns.PLATE_Y, ns.PLATE_X = 60, 100 -- the offsets go from minus to plus this
 ns.PLATE_LIMITS = { 30, 60, 90 } -- above nameplates: seconds only, up to 1:30
 ns.URGENTS = { 0, 5, 10, 15, 20, 30, 45, 60 } -- "Last seconds in red": 0 = off
 -- longer times read as minutes: "~2:30" (to 10 s) from LONG s up, "~12 min" from MINUTES s up
@@ -40,6 +42,7 @@ local DEFAULTS = {
   locked = true,
   scale = 1,       -- size of the seconds and the icon
   icon = true,
+  tilde = true,    -- "~" before the seconds (they are an estimate)
   limit = 300,     -- seconds: show from here down (0 = always)
   urgent = 10,     -- seconds: red from here down (0 = off)
   elite = false,   -- only elite, rare and boss targets
@@ -48,11 +51,13 @@ local DEFAULTS = {
   plates = true,   -- follow enemies by their nameplates, also while they are not the target
   allPlates = true, -- seconds above every enemy's nameplate
   plateSame = false, -- the nameplates use the target frame's settings (own ones by default)
-  plateY = 6,      -- height of the seconds above the nameplate (pixels)
+  plateAt = "TOP", -- where the seconds stand at the nameplate: above it, right or left of it
+  plateY = 6,      -- moved up (+) or down (-) from there (pixels)
+  plateX = 0,      -- moved right (+) or left (-) from there (pixels)
   language = "auto", -- "auto" = the game's language, else one of ns.LANGUAGES
 }
 ns.DEFAULTS = DEFAULTS
-ns.LOOK = { "scale", "icon", "limit", "urgent", "elite" } -- what each frame can have of its own
+ns.LOOK = { "scale", "icon", "tilde", "limit", "urgent", "elite" } -- what each frame can have of its own
 
 local db
 local function Print(fmt, ...)
@@ -131,9 +136,11 @@ local function InitDB()
   look(db.f)
   if type(db.p) ~= "table" then
     -- small, plain numbers over the nameplates: only the last half minute, red at 5 s
-    db.p = { scale = 0.6, icon = false, limit = 30, urgent = 5, elite = false }
+    db.p = { scale = 0.6, icon = false, tilde = true, limit = 30, urgent = 5, elite = false }
   end
-  if db.plateY < -20 or db.plateY > 60 then db.plateY = DEFAULTS.plateY end
+  if type(db.plateY) ~= "number" or math.abs(db.plateY) > ns.PLATE_Y then db.plateY = DEFAULTS.plateY end
+  if type(db.plateX) ~= "number" or math.abs(db.plateX) > ns.PLATE_X then db.plateX = DEFAULTS.plateX end
+  if not InList(ns.PLATE_AT, db.plateAt) then db.plateAt = DEFAULTS.plateAt end
   look(db.p, ns.PLATE_LIMITS)
   db.onPlate = nil -- an option of a test build
   local known = db.language == "auto"
@@ -597,17 +604,27 @@ end
 ns.Cfg = Cfg
 
 
+-- the point of the seconds and the point of the nameplate they are fixed to
+local PLATE_POINTS = { TOP = { "BOTTOM", "TOP" }, RIGHT = { "LEFT", "RIGHT" }, LEFT = { "RIGHT", "LEFT" } }
+
+-- a text format with or without the "~" in front (every format starts with it)
+local function Fmt(fmt, cfg)
+  if cfg.tilde then return fmt end
+  return (fmt:gsub("^~", ""))
+end
+ns.Fmt = Fmt
+
 local function Place(v)
   local hud = v.hud
   local scale = Cfg(v).scale
   hud:SetScale(scale)
   hud:ClearAllPoints()
   local p = db[v.pointKey]
-  -- above its unit's nameplate while locked (the seconds over other enemies' nameplates are
-  -- always there); its own place while unlocked or without one
+  -- at its unit's nameplate (above, right or left of it); its own place without one
   local plate = v.plateView and PlateFrame(v.unit) or nil
   v.anchor = plate
-  if plate and pcall(hud.SetPoint, hud, "BOTTOM", plate, "TOP", 0, db.plateY / scale) then
+  local at = PLATE_POINTS[db.plateAt] or PLATE_POINTS.TOP
+  if plate and pcall(hud.SetPoint, hud, at[1], plate, at[2], db.plateX / scale, db.plateY / scale) then
     return
   end
   v.anchor = nil
@@ -802,7 +819,7 @@ ApplyView = function(v)
     v.sampleIcon:SetShown(cfg.icon)
     v.sample:ClearAllPoints()
     v.sample:SetPoint(point, v.hud, point, x, 0)
-    v.sample:SetText(string.format(L.fmtSec, 12))
+    v.sample:SetText(string.format(Fmt(L.fmtSec, cfg), 12))
     for _, c in ipairs(v.cells) do
       -- the seconds sit inside a track's frames, not inside the frame on screen: they get
       -- the frame's size themselves
@@ -956,7 +973,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
   ttdCurve:AddPoint(1, CAP)
   local ok, seconds = Percent(unit, ttdCurve)
   if not ok then return false end
-  local okT, text = pcall(string.format, L.fmtSec, seconds)
+  local okT, text = pcall(string.format, Fmt(L.fmtSec, cfg), seconds)
   if not okT then return false end
   Text("textN", text)
   Text("textU", text)
@@ -1002,7 +1019,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
       local okM, m = Percent(unit, minCurve)
       local okD, d = Percent(unit, tenCurve)
       if not (okM and okD) then return false end
-      local okL, txt = pcall(string.format, L.fmtMss, m, d)
+      local okL, txt = pcall(string.format, Fmt(L.fmtMss, cfg), m, d)
       if not okL then return false end
       Text("textL", txt)
       if limit > MINUTES then
@@ -1014,7 +1031,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
         end
         local okN, n = Percent(unit, minCurve)
         if not okN then return false end
-        local okT2, txt2 = pcall(string.format, L.fmtMin, n)
+        local okT2, txt2 = pcall(string.format, Fmt(L.fmtMin, cfg), n)
         if not okT2 then return false end
         Text("textM", txt2)
       end
