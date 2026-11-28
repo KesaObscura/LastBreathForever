@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "0.2.3"
+ns.VERSION = "0.2.4"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -935,11 +935,35 @@ end
 ------------------------------------------------------------------------
 -- the cells of one band in all frames of a job, and the opacity / text the game gave, set on all
 local cs, ncs = {}, 0
-local function Alpha(field, a)
-  for i = 1, ncs do
-    local r = cs[i][field]
-    if not pcall(r.SetAlpha, r, a) then return false end
+-- what a cycle works out is written at its end, all at once: the target's frame, the focus's
+-- and their nameplates then change in the same frame and always show the same seconds
+local pending, np = {}, 0
+local cycleN = 0 -- which cycle the answers belong to
+local function Later(region, method, value, view, track, hit)
+  np = np + 1
+  local p = pending[np]
+  if not p then p = {} pending[np] = p end
+  p[1], p[2], p[3], p[4], p[5], p[6] = region, method, value, view, track, hit
+end
+local function Flush()
+  local bad = false
+  for i = 1, np do
+    local p = pending[i]
+    local r, v = p[1], p[4]
+    if v then
+      -- a frame is shown only while its view still shows the count it was worked out for
+      local t = p[5]
+      if v.track == t and t.hit == p[6] then r:Show() end
+    elseif not pcall(r[p[2]], r, p[3]) then
+      bad = true
+    end
+    for k = 1, 6 do p[k] = nil end
   end
+  np = 0
+  if bad then Broken() end
+end
+local function Alpha(field, a)
+  for i = 1, ncs do Later(cs[i][field], "SetAlpha", a) end
   return true
 end
 local function Op(field, unit, curve)
@@ -949,7 +973,7 @@ local function Op(field, unit, curve)
   return okA and Alpha(field, a)
 end
 local function Text(field, text)
-  for i = 1, ncs do cs[i][field]:SetText(text) end
+  for i = 1, ncs do Later(cs[i][field], "SetText", text) end
 end
 
 -- the share of SECONDS[i] for the current T is start * fac[i]
@@ -971,8 +995,20 @@ local function ShowBand(t, k, T, cfg, long, plate)
     if SECONDS[i] > upTo then break end
   end
   ttdCurve:AddPoint(1, CAP)
-  local ok, seconds = Percent(unit, ttdCurve)
-  if not ok then return false end
+  -- one answer per enemy and band in a cycle: the target's frame, the focus's and their
+  -- nameplates use the same seconds (asked again only if this frame can show more of them)
+  t.sec = t.sec or {}
+  local got = t.sec[k]
+  local seconds
+  if got and got.n == cycleN and got.up >= upTo then
+    seconds = got.s
+  else
+    local ok, s = Percent(unit, ttdCurve)
+    if not ok then return false end
+    seconds = s
+    if not got then got = {} t.sec[k] = got end
+    got.n, got.up, got.s = cycleN, upTo, s
+  end
   local okT, text = pcall(string.format, Fmt(L.fmtSec, cfg), seconds)
   if not okT then return false end
   Text("textN", text)
@@ -1156,7 +1192,7 @@ local function Work(clock, t0)
         Broken()
       else
         for i = 1, ncs do
-          for _, c in ipairs(vs[i].cells) do c.frame:Show() end
+          for _, c in ipairs(vs[i].cells) do Later(c.frame, "Show", nil, vs[i], t, j.hit) end
         end
       end
     end
@@ -1180,6 +1216,8 @@ local function Update()
   end
   if collecting then
     nJobs, qi, qk, cycleAt, forceCycle = 0, 1, 0, now, false
+    np = 0 -- a cycle dropped half way writes nothing
+    cycleN = cycleN + 1
   end
   -- target and focus: each in its own frame
   for _, v in ipairs(views) do
@@ -1299,7 +1337,10 @@ ev:SetScript("OnUpdate", function(_, elapsed)
     acc = 0
     ok, err = pcall(Update)
   end
-  if ok and qi <= nJobs then ok, err = pcall(Work, clock, t0) end
+  if ok and qi <= nJobs then
+    ok, err = pcall(Work, clock, t0)
+    if ok and err then ok, err = pcall(Flush) end
+  end
   if not ok then
     if ns.selfTestNote then ns.selfTestNote(tostring(err)) end
     -- for /lbf check: where it went wrong (file and line only)

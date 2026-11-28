@@ -1,3 +1,8 @@
+**Last Breath Forever 0.2.4**
+
+Fixed:
+- Your target's frame and its nameplate (and the focus's) now always show the same seconds and change at the same moment; before, they could be 1 s apart for a moment.
+
 **Last Breath Forever 0.2.3**
 
 Asked for by players:
