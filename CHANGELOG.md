@@ -1,3 +1,10 @@
+**Last Breath Forever 0.2.5**
+
+More accurate seconds:
+- Solo: the seconds count down between your hits instead of creeping up until the next one, and are closer to the real kill time.
+- Group trash: the first seconds of a pull (the tank alone) count less, so the number is less often too high early on.
+- `/lbf check` also notes how often a boss was hit in each 3 s of the fight (for bug reports about the seconds on bosses).
+
 **Last Breath Forever 0.2.4**
 
 Fixed:

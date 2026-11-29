@@ -132,6 +132,64 @@ test("joined at every share from 100 % to 20 %: one estimate, within a quarter a
   end
 end)
 
+test("solo: between slow hits the seconds count down, they never go up", function()
+  local ns = fresh({ db = { limit = 0 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  -- a hit every 3 s, 4 % each: the health moves only on a hit
+  local last
+  for i = 1, 12 do
+    M.hp = M.hp - 0.04 M.hit()
+    for _ = 1, 15 do
+      M.tick(0.2, 0)
+      local s = seconds(ns)
+      if s and last and i > 5 then
+        assert(s <= last, "went up between hits: " .. last .. " -> " .. s)
+      end
+      last = s or last
+    end
+  end
+  assert(last, "seconds shown")
+end)
+
+test("group trash: the first seconds of the pull count less, later the steady rate", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  -- the tank alone for 4 s (0.25 %/s), then the group (2 %/s)
+  for _ = 1, 4 do M.hp = M.hp - 0.0025 M.hit() M.tick(1, 0) end
+  for _ = 1, 10 do M.hp = M.hp - 0.02 M.hit() M.tick(1, 0) end
+  local truth = M.hp / 0.02
+  local T = 14 + 1
+  local old = T * M.hp / (1 - M.hp)
+  local s = seconds(ns)
+  assert(s, "shown")
+  assert(math.abs(s - truth) < math.abs(old - truth), "closer to the truth than the old count: " .. s .. " vs " .. old .. ", truth " .. truth)
+end)
+
+test("/lbf check: hits on a boss per 3 s, for checking how the hit rate follows the fight", function()
+  local ns = fresh({ setup = function(m) m.group = 5 end })
+  M.fire("ENCOUNTER_START", 600)
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  -- 2 hits per second for 9 s, then 6 per second for 9 s
+  for i = 1, 90 do
+    if (i <= 45 and i % 5 == 0) or (i > 45 and i % 5 < 3) then M.hp = M.hp - 0.003 M.hit() end
+    M.tick(0.2, 0)
+  end
+  M.fire("ENCOUNTER_END")
+  local line = ns.db.checks[#ns.db.checks]
+  local list = line:match("rate3s%[([%d ]+)%]")
+  assert(list, line)
+  local n = {}
+  for x in list:gmatch("%d+") do n[#n + 1] = tonumber(x) end
+  assert(#n >= 4, list)
+  assert(n[#n] >= 2 * n[1], "the step shows: " .. list)
+  -- trash: nothing logged
+  M.combat = false M.fire("PLAYER_REGEN_ENABLED")
+  local ns2 = fresh({ setup = function(m) m.group = 5 end })
+  fight(10, 0.02)
+  M.combat = false M.fire("PLAYER_REGEN_ENABLED")
+  assert(not ns2.db.checks[#ns2.db.checks]:find("rate3s"), "no boss: no rate")
+end)
+
 test("a target first hit below 20 % shows nothing", function()
   local ns = fresh()
   M.hp = 0.18
@@ -158,7 +216,8 @@ test("open world: a target met again in the same fight keeps its count", functio
   M.fire("PLAYER_TARGET_CHANGED")
   M.tick(0.2, 0)
   assert(shown(ns), "back on the first target: its seconds are back at once")
-  near(seconds(ns), 7 * 0.7 / 0.3, 3, "seconds from the old count")
+  -- solo: counted from the last hit (6 s after the first, 2.2 s ago), half a gap added
+  near(seconds(ns), 6 * 0.7 / 0.3 - 2.2 + 0.5, 1.5, "seconds from the old count")
 end)
 
 test("dungeon: targets cannot be told apart, so a target met again starts anew", function()
@@ -630,7 +689,10 @@ test("group: the number waits for 10 s and 3 %, or 20 % lost", function()
   assert(not shown(ns) and waiting(ns), "group, 6 % lost after 6 s: wait")
   for _ = 1, 5 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end     -- 89 % after 11 s
   assert(shown(ns), "after 10 s and 3 %: shown")
-  near(seconds(ns), 89, 12, "1 % per second")
+  -- group trash: the first 3 s of the pull are not counted (the tank alone): steady damage
+  -- from the first hit reads low early on: T = 11 s + one gap, (12 - 3) * 0.89 / 0.11 = 73
+  -- (the old count: 97; the truth: 89)
+  near(seconds(ns), 73, 3, "1 % per second, first 3 s not counted")
   -- a quick boss: 20 % in 5 s shows at once
   local ns2 = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
