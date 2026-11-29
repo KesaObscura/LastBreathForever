@@ -1091,6 +1091,37 @@ test("settings show times as 30 s, 1 min, 1:30, 5 min", function()
   assert(not seen["300 s"] and not seen["60 s"], "no 300 s / 60 s left")
 end)
 
+test("the target frame and its nameplate show the same seconds, also while the work is spread over frames", function()
+  local ns = fresh({ db = { limit = 0, p = { scale = 0.6, icon = false, tilde = true, limit = 90, urgent = 5, elite = false } }, cycle = true })
+  local ms = 0
+  debugprofilestop = function() return ms end
+  local real = UnitHealthPercent
+  UnitHealthPercent = function(...) ms = ms + 0.3 return real(...) end -- slow: one cycle takes several frames
+  local a, o = mob("a"), mob("o")
+  M.showPlate(1, a) M.showPlate(2, o)
+  M.target, M.hp = a, 1 M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  a.fighting, o.fighting = true, true
+  local compared, differ = 0, 0
+  for i = 1, 1500 do
+    -- steady damage every frame, a hit every few frames
+    a.hp = math.max(0.01, a.hp - 0.0004) M.hp = a.hp
+    o.hp = math.max(0.01, o.hp - 0.0004)
+    if i % 5 == 0 then M.hit(a) M.hit(o) end
+    M.now = M.now + 0.02 M.ev.scripts.OnUpdate(M.ev, 0.02)
+    local c = cell(ns)
+    local tf = c and M.reveal(anyText(c):GetText())
+    local pl = plateText(ns, "nameplate1")
+    if type(tf) == "string" and type(pl) == "string" and tf:match("^~%d+ s$") then
+      compared = compared + 1
+      if tf ~= pl then differ = differ + 1 end
+    end
+  end
+  UnitHealthPercent, debugprofilestop = real, nil
+  assert(compared > 50, "compared " .. compared)
+  assert(differ == 0, differ .. " of " .. compared .. " frames show different seconds")
+end)
+
 test("a count that ends while its seconds are still being worked out: no warning, nothing wrong shown", function()
   local ns = fresh({ db = { limit = 0, plateSame = true, focus = true }, cycle = true })
   local ms = 0
