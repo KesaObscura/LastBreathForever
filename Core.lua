@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "0.2.4"
+ns.VERSION = "0.2.5"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -13,6 +13,7 @@ local Skin = ns.Skin
 local TICK = 0.2
 local MIN_HITS = 3         -- hits on the target before an estimate shows
 local MIN_TIME = 2         -- seconds since the first hit before an estimate shows
+local TRASH_EARLY = 3      -- group trash: seconds of the pull not counted (the tank alone)
 local FULL = 0.90          -- a target taken out of combat counts as full from here up
 local STEP = 0.025         -- other targets: bands of this width, each with its own estimate
 local LOWEST = 0.20        -- a target first hit below this share gets no estimate
@@ -222,7 +223,12 @@ end
 
 -- the share of health at which a unit has `seconds` left, when it has been losing health
 -- evenly for T seconds since it was at `start`: the same rule the seconds themselves follow
-local function ShareAt(seconds, T, start) return seconds * start / (seconds + T) end
+-- seconds = T * h / (start - h) - shift: shift > 0 when counted from the last hit (solo)
+local shift = 0
+local function ShareAt(seconds, T, start)
+  local x = math.max(seconds + shift, 0)
+  return x * start / (x + T)
+end
 
 -- yes below the share, no above it (yesBelow) or the other way round
 local function Band(curve, share, yesBelow)
@@ -991,7 +997,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
   ttdCurve:ClearPoints()
   ttdCurve:AddPoint(0, 0)
   for i = 1, #SECONDS do
-    ttdCurve:AddPoint(start * fac[i], SECONDS[i])
+    if fac[i] > 0 then ttdCurve:AddPoint(start * fac[i], SECONDS[i]) end
     if SECONDS[i] > upTo then break end
   end
   ttdCurve:AddPoint(1, CAP)
@@ -1167,9 +1173,26 @@ local function Work(clock, t0)
     if ncs > 0 and qk == 0 then
       -- the first hit already took its share of health but no time: count one average gap
       -- between hits before it
-      local start = t.hit - (t.lastHit - t.hit) / (t.hits - 1)
-      j.T = GetTime() - start
-      for i = 1, #SECONDS do fac[i] = SECONDS[i] / (SECONDS[i] + j.T) end
+      local now = GetTime()
+      local gap = (t.lastHit - t.hit) / (t.hits - 1)
+      local T = now - t.hit + gap
+      local unit = t.unit
+      if not Grouped() then
+        -- solo: hits come slowly and the health only moves on a hit, so count from the last
+        -- hit and go on counting down between hits (instead of going up until the next one)
+        local u = now - t.lastHit
+        j.T, j.shift = T - u, u - gap / 2
+      elseif not Boss(unit) then
+        -- group trash: the first seconds of a pull (the tank alone) say too little
+        j.T, j.shift = math.max(T - TRASH_EARLY, 0.6 * T), 0
+      else
+        j.T, j.shift = T, 0
+      end
+      shift = j.shift
+      for i = 1, #SECONDS do
+        local x = math.max(SECONDS[i] + shift, 0)
+        fac[i] = x / (x + j.T)
+      end
     end
     local bands = t.bands
     local failed = false
@@ -1180,6 +1203,7 @@ local function Work(clock, t0)
         qk = qk + 1
         local k = bands[qk]
         for i = 1, ncs do cs[i] = vs[i].cells[k] end
+        shift = j.shift or 0
         if not ShowBand(t, k, j.T, j.cfg, j.long, j.plate) then failed = true break end
         if clock and qk < #bands and clock() - t0 > WORK_MS then
           return false -- go on in the next frame
@@ -1280,6 +1304,21 @@ ns.ForceCycle = function() forceCycle = true end
 ------------------------------------------------------------------------
 local function Yn(v) if v == true then return "y" elseif v == false then return "n" end return "?" end
 
+-- for /lbf check: hits on the target per 3 s in boss fights (does the hit rate show the group
+-- arriving, adds, phases?); at most 3 minutes per line
+local rate = { n = 0, at = nil, hits = 0, list = {} }
+local function RateStep()
+  local now = GetTime()
+  local t = cur
+  if not (inCombat and t and t.hit and (encounter or Boss("target"))) then rate.at = nil return end
+  if not rate.at or rate.track ~= t then rate.at, rate.track, rate.hits = now, t, t.hits return end
+  if now - rate.at >= 3 and #rate.list < 60 then
+    rate.list[#rate.list + 1] = t.hits - rate.hits
+    rate.at, rate.hits = now, t.hits
+  end
+end
+ns.RateStep = RateStep
+
 local function CheckLine(why)
   local parts = { date("%H:%M:%S"), why, "enc=" .. tostring(encounter or "-") }
   local function add(name, t)
@@ -1314,6 +1353,10 @@ local function CheckLine(why)
   local n = Plain(GetNumGroupMembers)
   parts[#parts + 1] = string.format("now[focus=%s guid=%s group=%s]", Yn(Bool(UnitExists, "focus")),
     type(Plain(UnitGUID, "target")) == "string" and "plain" or "hidden", tostring(n or "?"))
+  if #rate.list > 0 then
+    parts[#parts + 1] = "rate3s[" .. table.concat(rate.list, " ") .. "]"
+    rate.list, rate.at = {}, nil
+  end
   local list = db.checks
   list[#list + 1] = table.concat(parts, " ")
   while #list > 30 do table.remove(list, 1) end
@@ -1336,6 +1379,7 @@ ev:SetScript("OnUpdate", function(_, elapsed)
   if acc >= TICK then
     acc = 0
     ok, err = pcall(Update)
+    pcall(RateStep)
   end
   if ok and qi <= nJobs then
     ok, err = pcall(Work, clock, t0)
