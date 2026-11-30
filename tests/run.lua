@@ -229,8 +229,13 @@ test("settings: a warning while the game's enemy nameplates are off; the mouse w
     if f.kind == "FontString" and f.GetText and f:GetText() == ns.L.warnNoPlates then found = f end
   end
   assert(found and not M.visible(found), "nameplates on: no warning")
+  off = true
+  ns.optionsWindow.scripts.OnUpdate(ns.optionsWindow, 0.6)
+  assert(M.visible(found), "nameplates switched off while the window is open: the warning shows")
+  off = false
+  ns.optionsWindow.scripts.OnUpdate(ns.optionsWindow, 0.6)
+  assert(not M.visible(found), "switched on again: gone")
   off = true ns.RefreshOptions()
-  assert(M.visible(found), "nameplates off: the warning shows")
   GetCVarBool = nil
   -- mouse wheel over a value: one step
   local w = ns.optionsWindow.widgets

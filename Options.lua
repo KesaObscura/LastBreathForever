@@ -460,6 +460,14 @@ Build = function()
   platesOff:SetTextColor(1, 0.65, 0.1)
   platesOff.Refresh = function() platesOff:SetShown(ns.EnemyPlatesOff()) end
   registry[#registry + 1] = platesOff
+  -- the nameplates can be switched on and off (key V) while the window is open: look twice a second
+  local since = 0
+  win:SetScript("OnUpdate", function(_, elapsed)
+    since = since + elapsed
+    if since < 0.5 then return end
+    since = 0
+    platesOff.Refresh()
+  end)
   py = py - 30
   y = math.min(y, py)
 
