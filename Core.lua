@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "0.2.5"
+ns.VERSION = "0.2.6"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -52,7 +52,8 @@ local DEFAULTS = {
   plates = true,   -- follow enemies by their nameplates, also while they are not the target
   allPlates = true, -- seconds above every enemy's nameplate
   plateSame = false, -- the nameplates use the target frame's settings (own ones by default)
-  plateAt = "TOP", -- where the seconds stand at the nameplate: above it, right or left of it
+  plateAt = "RIGHT", -- where the seconds stand at the nameplate: right of it (each number in its own
+                     -- enemy's row, also when nameplates are stacked), above it or left of it
   plateY = 6,      -- moved up (+) or down (-) from there (pixels)
   plateX = 0,      -- moved right (+) or left (-) from there (pixels)
   language = "auto", -- "auto" = the game's language, else one of ns.LANGUAGES
@@ -136,8 +137,8 @@ local function InitDB()
   end
   look(db.f)
   if type(db.p) ~= "table" then
-    -- small, plain numbers over the nameplates: only the last half minute, red at 5 s
-    db.p = { scale = 0.6, icon = false, tilde = true, limit = 30, urgent = 5, elite = false }
+    -- plain numbers at the nameplates: only the last half minute, red like the target frame
+    db.p = { scale = 0.8, icon = false, tilde = false, limit = 30, urgent = 10, elite = false }
   end
   if type(db.plateY) ~= "number" or math.abs(db.plateY) > ns.PLATE_Y then db.plateY = DEFAULTS.plateY end
   if type(db.plateX) ~= "number" or math.abs(db.plateX) > ns.PLATE_X then db.plateX = DEFAULTS.plateX end
@@ -1318,6 +1319,15 @@ local function RateStep()
   end
 end
 ns.RateStep = RateStep
+ns.InCombat = function() return inCombat end
+
+-- false only when the game says its enemy nameplates are off
+function ns.EnemyPlatesOff()
+  local get = (C_CVar and C_CVar.GetCVarBool) or GetCVarBool
+  if type(get) ~= "function" then return false end
+  local ok, on = pcall(get, "nameplateShowEnemies")
+  return ok and on == false
+end
 
 local function CheckLine(why)
   local parts = { date("%H:%M:%S"), why, "enc=" .. tostring(encounter or "-") }
@@ -1427,6 +1437,11 @@ local function OnEvent(_, event, a1)
   if event == "ADDON_LOADED" then
     if a1 ~= ADDON then return end
     InitDB()
+    -- once: where the addon is and how to reach it (the seconds only show in a fight)
+    if not db.welcomed then
+      db.welcomed = true
+      Print("%s", L.msgWelcome)
+    end
     BuildAll()
     ready = InitCurves()
     if not ready then Broken() end
@@ -1454,11 +1469,13 @@ local function OnEvent(_, event, a1)
     return
   elseif event == "PLAYER_REGEN_DISABLED" then
     inCombat = true
+    if ns.RefreshOptions then ns.RefreshOptions() end
     -- a fight never starts with the frames unlocked under the cursor
     if not db.locked then ns.SetLocked(true, true) end
     if not cur then TargetChanged() end
   elseif event == "PLAYER_REGEN_ENABLED" then
     inCombat = false
+    if ns.RefreshOptions then ns.RefreshOptions() end
     CheckLine("fight")
     FightEnded()
     if not cur then TargetChanged() end
@@ -1510,7 +1527,7 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
   if msg == "lock" then
     ns.SetLocked(true)
   elseif msg == "unlock" then
-    if inCombat then Print("%s", L.msgLocked) else ns.SetLocked(false) end
+    if inCombat then Print("%s", L.msgNoCombat) else ns.SetLocked(false) end
   elseif msg == "reset" then
     ns.ResetPosition()
   elseif msg == "shots" then

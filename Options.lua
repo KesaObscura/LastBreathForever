@@ -129,6 +129,14 @@ local function Stepper(parent, text, tip, get, set, o, enabledIf)
   end
   s.minus:SetScript("OnClick", function() change(-1) end)
   s.plus:SetScript("OnClick", function() change(1) end)
+  -- the mouse wheel over the value or its label: one step per notch, while the row is live
+  local function wheel(_, delta)
+    if not enabledIf or enabledIf() then change(delta > 0 and 1 or -1) end
+  end
+  for _, f in ipairs({ s.field, s.tipArea }) do
+    if f.EnableMouseWheel then f:EnableMouseWheel(true) end
+    f:SetScript("OnMouseWheel", wheel)
+  end
   s.Refresh = function()
     local v = get()
     s.value:SetText(o.fmt(v))
@@ -346,7 +354,11 @@ Build = function()
     local limit = Stepper(win, L.optLimit, plates and L.tipPlateLimit or L.tipLimit,
       function() return cfg().limit end,
       function(v) cfg().limit = v end,
-      { fmt = function(v) return v == 0 and L.optAlways or Dur(v) end,
+      { fmt = function(v)
+          -- nameplates following the target: what really applies there (at most 1:30)
+          if plates and cfg() ~= db.p and (v == 0 or v > 90) then v = 90 end
+          return v == 0 and L.optAlways or Dur(v)
+        end,
         next = function(v, dir)
           local list = (plates and cfg() == db.p) and ns.PLATE_LIMITS or ns.LIMITS
           return InList(list)(v, dir)
@@ -441,6 +453,22 @@ Build = function()
   local plateX = Offset(L.optPlateX, L.tipPlateX, "plateX", ns.PLATE_X)
   control(plateAt.minus, plateAt.plus, plateAt.tipArea, plateY.minus, plateY.plus, plateY.tipArea,
     plateX.minus, plateX.plus, plateX.tipArea)
+  -- the game's own enemy nameplates are off: say so where it matters
+  local platesOff = Label(win, L.warnNoPlates, "GameFontNormalSmall")
+  platesOff:SetPoint("TOPLEFT", win, "TOPLEFT", PX + IN, py - 2)
+  platesOff:SetWidth(COL - 2 * PAD - IN)
+  platesOff:SetTextColor(1, 0.65, 0.1)
+  platesOff.Refresh = function() platesOff:SetShown(ns.EnemyPlatesOff()) end
+  registry[#registry + 1] = platesOff
+  -- the nameplates can be switched on and off (key V) while the window is open: look twice a second
+  local since = 0
+  win:SetScript("OnUpdate", function(_, elapsed)
+    since = since + elapsed
+    if since < 0.5 then return end
+    since = 0
+    platesOff.Refresh()
+  end)
+  py = py - 30
   y = math.min(y, py)
 
   -- what the seconds are, across both columns
@@ -490,10 +518,12 @@ Build = function()
   local lock = Button(win, L.optUnlock, 150)
   lock:SetPoint("RIGHT", reset, "LEFT", -8, 0)
   lock:SetScript("OnClick", function() ns.SetLocked(not db.locked, true) end)
-  Tip(lock, L.optUnlock, L.tipUnlock)
+  Tip(lock, L.optUnlock, L.tipUnlock .. "\n" .. L.msgNoCombat)
   lock.Refresh = function()
     lock:SetText(db.locked and L.optUnlock or L.optLock)
     FitWidth(lock, 150)
+    -- unlocking hides the seconds: not during a fight (a fight locks the frames anyway)
+    lock:SetEnabled(not (db.locked and ns.InCombat and ns.InCombat()))
   end
   registry[#registry + 1] = lock
   control(lang, langTip, lock, reset)
