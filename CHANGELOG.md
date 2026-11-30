@@ -1,3 +1,13 @@
+**Last Breath Forever 0.2.6**
+
+Easier to use:
+- New installs: the seconds stand right of the nameplates (each number in its own enemy's row, also in stacked pulls), turn red at 10 s like the target frame, are a bit bigger and come without the "~". Your own settings stay as they are.
+- The settings window says when the game's enemy nameplates are off (then nothing can show on them).
+- "Unlock" is greyed out during a fight (unlocked frames hide the seconds); `/lbf unlock` in a fight says so.
+- The mouse wheel over a value in the settings changes it step by step.
+- Nameplates that follow the target's settings show what really applies to them ("Show from" at most 1:30).
+- A short line in the chat on the first login says where the seconds show and how to reach the settings.
+
 **Last Breath Forever 0.2.5**
 
 More accurate seconds:

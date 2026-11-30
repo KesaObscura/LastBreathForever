@@ -7,6 +7,11 @@ local function test(name, fn) tests[#tests + 1] = { name = name, fn = fn } end
 local M
 local function fresh(opts)
   LastBreathForeverDB = opts and opts.db or nil
+  -- the one-time welcome line is tested on its own; other tests start after it
+  if not (opts and opts.welcome) then
+    LastBreathForeverDB = LastBreathForeverDB or {}
+    if LastBreathForeverDB.welcomed == nil then LastBreathForeverDB.welcomed = true end
+  end
   M = dofile(dir .. "mock_wow.lua")
   if opts and opts.setup then opts.setup(M) end
   local ns = M.load(root)
@@ -188,6 +193,62 @@ test("/lbf check: hits on a boss per 3 s, for checking how the hit rate follows 
   fight(10, 0.02)
   M.combat = false M.fire("PLAYER_REGEN_ENABLED")
   assert(not ns2.db.checks[#ns2.db.checks]:find("rate3s"), "no boss: no rate")
+end)
+
+test("first login: one welcome line, never again", function()
+  fresh({ welcome = true })
+  local n = 0
+  for _, l in ipairs(M.chat) do if l:find("/lbf unlock", 1, true) then n = n + 1 end end
+  assert(n == 1, "welcome lines: " .. n)
+  local saved = LastBreathForeverDB
+  fresh({ db = saved, welcome = true })
+  for _, l in ipairs(M.chat) do assert(not l:find("/lbf unlock", 1, true), "welcomed again: " .. l) end
+end)
+
+test("unlock is refused in a fight: the button is greyed, /lbf unlock says why", function()
+  local ns = fresh()
+  ns.ToggleOptions()
+  local lock = ns.optionsWindow.widgets.lock
+  assert(lock:IsEnabled(), "out of combat: enabled")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  assert(not lock:IsEnabled(), "in combat: greyed")
+  assert(lock.motionWhileDisabled, "tooltip also while greyed")
+  SlashCmdList.LASTBREATHFOREVER("unlock")
+  assert(ns.db.locked, "still locked")
+  assert(M.chat[#M.chat]:find(ns.L.msgNoCombat, 1, true), M.chat[#M.chat])
+  M.combat = false M.fire("PLAYER_REGEN_ENABLED")
+  assert(lock:IsEnabled(), "after the fight: enabled")
+end)
+
+test("settings: a warning while the game's enemy nameplates are off; the mouse wheel steps", function()
+  local off = false
+  local ns = fresh({ setup = function(m) GetCVarBool = function(k) if k == "nameplateShowEnemies" then return not off end end end })
+  ns.ToggleOptions()
+  local found
+  for _, f in ipairs(M.frames) do
+    if f.kind == "FontString" and f.GetText and f:GetText() == ns.L.warnNoPlates then found = f end
+  end
+  assert(found and not M.visible(found), "nameplates on: no warning")
+  off = true ns.RefreshOptions()
+  assert(M.visible(found), "nameplates off: the warning shows")
+  GetCVarBool = nil
+  -- mouse wheel over a value: one step
+  local w = ns.optionsWindow.widgets
+  local before = ns.db.plateX
+  w.plateX.field.scripts.OnMouseWheel(w.plateX.field, 1)
+  assert(ns.db.plateX == before + 2, "wheel up: one step")
+  w.plateX.field.scripts.OnMouseWheel(w.plateX.field, -1)
+  assert(ns.db.plateX == before, "wheel down: back")
+end)
+
+test("nameplates following the target show what applies there: at most 1:30", function()
+  local ns = fresh({ db = { limit = 300, plateSame = true } })
+  ns.ToggleOptions()
+  local seen = {}
+  for _, f in ipairs(M.frames) do
+    if f.kind == "FontString" and f.GetText and f:GetText() then seen[M.reveal(f:GetText())] = (seen[M.reveal(f:GetText())] or 0) + 1 end
+  end
+  assert(seen["1:30"], "the nameplates column shows 1:30")
 end)
 
 test("a target first hit below 20 % shows nothing", function()
@@ -917,14 +978,15 @@ end)
 
 test("nameplates with their own settings", function()
   local ns = fresh({ db = { limit = 0 } })
-  assert(ns.db.plateSame == false and ns.db.p.scale == 0.6 and ns.db.p.limit == 30 and ns.db.p.urgent == 5
-    and ns.db.p.icon == false, "own settings by default: small, no icon, from 30 s, red from 5 s")
+  assert(ns.db.plateSame == false and ns.db.p.scale == 0.8 and ns.db.p.limit == 30 and ns.db.p.urgent == 10
+    and ns.db.p.icon == false and ns.db.p.tilde == false and ns.db.plateAt == "RIGHT",
+    "own settings by default: 80 %, no icon, no ~, from 30 s, red from 10 s like the target, right of the plate")
   local b = mob("x") M.showPlate(1, b)
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
   for _ = 1, 6 do b.hp = b.hp - 0.012 M.hit(b) M.tick(1, 0) end
   M.tick(0.4, 0)
   assert(not plateText(ns, "nameplate1"), "own rule 30 s: hidden at about 80 s")
-  assert(ns.plateViews.nameplate1.cells[1].frame:GetScale() == 0.6)
+  assert(ns.plateViews.nameplate1.cells[1].frame:GetScale() == 0.8)
   ns.db.plateSame = true ns.Apply()
   b.hp = b.hp - 0.03 M.hit(b) M.tick(0.4, 0)               -- about 65 s left
   assert(plateText(ns, "nameplate1"), "the target's rule (always): shown")
@@ -1032,7 +1094,7 @@ test("nameplates: frames are reused, never more than 20; dead and idle enemies s
 end)
 
 test("nameplates: the seconds stand at the chosen height above the nameplate", function()
-  local ns = fresh({ db = { plateY = 20 } })
+  local ns = fresh({ db = { plateY = 20, plateAt = "TOP" } })
   M.showPlate(1, mob("x"))
   local v = ns.plateViews.nameplate1
   ns.Apply()
@@ -1071,14 +1133,15 @@ end)
 
 test("nameplates: a broken saved place or offset goes back to the default", function()
   local ns = fresh({ db = { plateAt = "MIDDLE", plateX = 500, plateY = -61 } })
-  assert(ns.db.plateAt == "TOP" and ns.db.plateX == 0 and ns.db.plateY == 6)
+  assert(ns.db.plateAt == "RIGHT" and ns.db.plateX == 0 and ns.db.plateY == 6)
   ns = fresh({ db = { plateAt = "LEFT", plateX = -100, plateY = 60 } })
   assert(ns.db.plateAt == "LEFT" and ns.db.plateX == -100 and ns.db.plateY == 60, "the ends are kept")
 end)
 
 test('"~" before the seconds can be switched off, for each frame on its own', function()
   local ns = fresh({ db = { limit = 0 } })
-  assert(ns.db.tilde == true and ns.db.f.tilde == true and ns.db.p.tilde == true, "on by default")
+  assert(ns.db.tilde == true and ns.db.f.tilde == true and ns.db.p.tilde == false,
+    "on by default for target and focus, off on the nameplates (small numbers, many at once)")
   assert(ns.Fmt(ns.L.fmtSec, { tilde = true }) == "~%.0f s")
   assert(ns.Fmt(ns.L.fmtSec, { tilde = false }) == "%.0f s")
   assert(ns.Fmt(ns.L.fmtMss, { tilde = false }) == "%d:%d0" and ns.Fmt(ns.L.fmtMin, { tilde = false }) == "%d min")
