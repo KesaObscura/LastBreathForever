@@ -84,8 +84,9 @@ make("02_boss_and_adds.png", "Switch targets, keep the seconds",
 tgt = shot("171701", (1050, 200, 1290, 330), 2.6, [(1205, 315, 1290, 335)])
 make("03_time_to_die.png", "Know when your target dies",
      "About how many seconds it has left, right next to its frame.", tgt)
-# 17 Nov, the Stockade: target in red and the focus frame (the in-game icon is the old one)
-both = shot("41", (1040, 205, 1560, 360), 2.0, [(1210, 321, 1282, 333), (1466, 346, 1538, 358)])
+# 30 Nov, Gnomeregan (0.2.6): a boss at 2 % in red on the target frame, its nameplate and the
+# focus frame; players' names (target of target, totems) blurred
+both = shot("171037", (905, 205, 1560, 345), 1.75, [(1205, 317, 1290, 338), (1462, 343, 1540, 362), (900, 306, 1045, 330), (870, 255, 960, 278)])
 make("04_last_seconds_focus.png", "Save the cooldown for the end",
      "The last seconds turn red. A second frame for your focus: healers keep the boss there.", both)
 # 20 Nov, 0.2.2: the settings window with the new time labels (focus and nameplates with their own rows)
