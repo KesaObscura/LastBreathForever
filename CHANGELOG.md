@@ -1,3 +1,9 @@
+**Last Breath Forever 0.2.7**
+
+Also new:
+- **Yellow before the red:** the seconds turn yellow once the enemy has about 20 s left (15 s to 1 min, or off), then red at the end. One setting for all frames, so an enemy has the same colour on its frame and on its nameplate.
+- The red last seconds are also bigger, so they stand out at a glance (also for colour-blind players).
+
 **Last Breath Forever 0.2.6**
 
 Easier to use:

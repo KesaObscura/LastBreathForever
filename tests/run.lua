@@ -22,7 +22,7 @@ local function fresh(opts)
 end
 -- the cell on screen (any of its texts visible); two at once would be a bug
 local function anyText(c)
-  for _, fs in ipairs({ c.textN, c.textU, c.textL, c.textM }) do
+  for _, fs in ipairs({ c.textN, c.textW, c.textU, c.textL, c.textM }) do
     if M.visible(fs) then return fs end
   end
 end
@@ -256,6 +256,35 @@ test("nameplates following the target show what applies there: at most 1:30", fu
   assert(seen["1:30"], "the nameplates column shows 1:30")
 end)
 
+test("white, then yellow (one mark for all frames), then red and bigger at the end", function()
+  local ns = fresh({ db = { limit = 0, urgent = 10, warn = 20 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  -- 2 % per second from full: about 50 s at the start
+  local seen = {}
+  for _ = 1, 48 do
+    M.hp = M.hp - 0.02 M.hit() M.tick(1, 0)
+    local c = cell(ns)
+    local s = seconds(ns)
+    if c and s then
+      local w, y, r = M.visible(c.textN), M.visible(c.textW), M.visible(c.textU)
+      assert((w and 1 or 0) + (y and 1 or 0) + (r and 1 or 0) == 1, "one colour at a time at " .. s)
+      if s > 22 then assert(w, "white at " .. s) end
+      if s >= 12 and s <= 18 then assert(y, "yellow at " .. s) seen.y = true end
+      if s <= 8 then assert(r, "red at " .. s) seen.r = true end
+    end
+  end
+  assert(seen.y and seen.r, "yellow and red both seen")
+  -- off: white straight to red
+  ns.db.warn = 0
+  local ns2 = fresh({ db = { limit = 0, urgent = 10, warn = 0 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 48 do
+    M.hp = M.hp - 0.02 M.hit() M.tick(1, 0)
+    local c = cell(ns2)
+    if c then assert(not M.visible(c.textW), "no yellow when off") end
+  end
+end)
+
 test("a target first hit below 20 % shows nothing", function()
   local ns = fresh()
   M.hp = 0.18
@@ -431,7 +460,7 @@ test("settings: every control has a tooltip, also the greyed-out ones", function
   ns.ToggleOptions()
   local win = ns.optionsWindow
   assert(win and win:IsShown())
-  assert(#win.controls == 55, "controls: " .. #win.controls)
+  assert(#win.controls == 58, "controls: " .. #win.controls)
   local py = win.widgets.plateY
   py.plus.scripts.OnClick(py.plus)
   assert(ns.db.plateY == 8, "height: steps of 2")
@@ -792,7 +821,7 @@ end)
 -- the text on screen, whichever of the three forms it is in
 local function text(ns)
   for _, c in ipairs(ns.cells) do
-    for _, fs in ipairs({ c.textN, c.textU, c.textL, c.textM }) do
+    for _, fs in ipairs({ c.textN, c.textW, c.textU, c.textL, c.textM }) do
       if M.visible(fs) then return M.reveal(fs:GetText()) end
     end
   end
@@ -1290,7 +1319,7 @@ end)
 local function settingsOf(db)
   local t = {}
   for _, k in ipairs({ "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
-                       "allPlates", "plateSame", "plateAt", "plateY", "plateX", "language" }) do t[k] = tostring(db[k]) end
+                       "allPlates", "plateSame", "warn", "plateAt", "plateY", "plateX", "language" }) do t[k] = tostring(db[k]) end
   for _, g in ipairs({ "f", "p" }) do
     for _, k in ipairs({ "scale", "icon", "tilde", "limit", "urgent", "elite" }) do t[g .. k] = tostring(db[g][k]) end
   end

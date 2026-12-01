@@ -7,7 +7,7 @@ do
   local STEP = 0.5 -- seconds per step: a full update of the seconds and a few frames
   -- what a step may change (unlocking the frames is left out: it moves things under the mouse)
   local KEYS = { "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
-    "allPlates", "plateSame", "plateAt", "plateY", "plateX", "language" }
+    "allPlates", "plateSame", "warn", "plateAt", "plateY", "plateX", "language" }
   -- settings no step changes, on purpose
   local SKIP = { locked = true }
   ns.SELFTEST_KEYS, ns.SELFTEST_SKIP = KEYS, SKIP
@@ -63,6 +63,11 @@ do
     for _, k in ipairs({ "focus", "focusSame", "plates", "allPlates", "plateSame" }) do
       add(k .. " flipped", function(db) db[k] = not db[k] end)
     end
+    for _, v in ipairs(ns.WARNS) do
+      add("warn=" .. v, function(db) db.warn = v end)
+    end
+    -- yellow at or under the red: only white and red
+    add("warn under the red", function(db) db.urgent, db.warn = 30, 15 end)
     local function plates(db) db.plates, db.allPlates = true, true end
     for _, at in ipairs(ns.PLATE_AT) do
       add("plateAt=" .. at, function(db) plates(db) db.plateAt = at end)

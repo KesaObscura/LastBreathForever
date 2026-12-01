@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "0.2.6"
+ns.VERSION = "0.2.7"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -34,6 +34,7 @@ ns.PLATE_AT = { "TOP", "RIGHT", "LEFT" } -- above, right or left of the nameplat
 ns.PLATE_Y, ns.PLATE_X = 60, 100 -- the offsets go from minus to plus this
 ns.PLATE_LIMITS = { 30, 60, 90 } -- above nameplates: seconds only, up to 1:30
 ns.URGENTS = { 0, 5, 10, 15, 20, 30, 45, 60 } -- "Last seconds in red": 0 = off
+ns.WARNS = { 0, 15, 20, 30, 45, 60 } -- "Yellow before the red", one value for all frames: 0 = off
 -- longer times read as minutes: "~2:30" (to 10 s) from LONG s up, "~12 min" from MINUTES s up
 local LONG, MINUTES = 90, 600
 local SECONDS = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 50, 60,
@@ -52,6 +53,7 @@ local DEFAULTS = {
   plates = true,   -- follow enemies by their nameplates, also while they are not the target
   allPlates = true, -- seconds above every enemy's nameplate
   plateSame = false, -- the nameplates use the target frame's settings (own ones by default)
+  warn = 20,       -- seconds: yellow from here down until the red (all frames; 0 = off)
   plateAt = "RIGHT", -- where the seconds stand at the nameplate: right of it (each number in its own
                      -- enemy's row, also when nameplates are stacked), above it or left of it
   plateY = 6,      -- moved up (+) or down (-) from there (pixels)
@@ -143,6 +145,7 @@ local function InitDB()
   if type(db.plateY) ~= "number" or math.abs(db.plateY) > ns.PLATE_Y then db.plateY = DEFAULTS.plateY end
   if type(db.plateX) ~= "number" or math.abs(db.plateX) > ns.PLATE_X then db.plateX = DEFAULTS.plateX end
   if not InList(ns.PLATE_AT, db.plateAt) then db.plateAt = DEFAULTS.plateAt end
+  if not InList(ns.WARNS, db.warn) then db.warn = DEFAULTS.warn end
   look(db.p, ns.PLATE_LIMITS)
   db.onPlate = nil -- an option of a test build
   local known = db.language == "auto"
@@ -187,7 +190,7 @@ ns.BANDS = BANDS
 ------------------------------------------------------------------------
 -- what the game is asked
 ------------------------------------------------------------------------
-local ttdCurve, limitCurve, urgentCurve, normalCurve, waitCurve
+local ttdCurve, limitCurve, urgentCurve, normalCurve, waitCurve, warnCurve
 local formCurve, minCurve, tenCurve -- which of the three texts, and the minutes and tens of "~2:30"
 local bandCurves = {} -- [k]: yes while the health is inside band k
 local ON, OFF -- the two colours of the yes / no curves, made once
@@ -204,11 +207,12 @@ end
 local function InitCurves()
   ttdCurve = NewCurve(false)
   limitCurve, urgentCurve, normalCurve, waitCurve = NewCurve(true), NewCurve(true), NewCurve(true), NewCurve(true)
+  warnCurve = NewCurve(true)
   formCurve = NewCurve(true)
   minCurve, tenCurve = NewCurve(false), NewCurve(false)
   if minCurve then pcall(minCurve.SetType, minCurve, Enum.LuaCurveType.Step) end
   if tenCurve then pcall(tenCurve.SetType, tenCurve, Enum.LuaCurveType.Step) end
-  if not (ttdCurve and limitCurve and urgentCurve and normalCurve and waitCurve and formCurve
+  if not (ttdCurve and limitCurve and urgentCurve and normalCurve and waitCurve and warnCurve and formCurve
       and minCurve and tenCurve and CreateColor) then return false end
   ON, OFF = CreateColor(1, 1, 1, 1), CreateColor(1, 1, 1, 0)
   for k, b in ipairs(BANDS) do
@@ -778,6 +782,15 @@ local function BuildView(unit, pointKey, defaultY, label, plateView)
     BigFont(c.textU)
     c.textU:SetTextColor(1, 0.25, 0.30)
     c.textU:SetAlpha(0)
+    -- the last seconds also stand out by size, not only by colour
+    if c.textU.GetFont then
+      local file, size, flags = c.textU:GetFont()
+      if file and size then pcall(c.textU.SetFont, c.textU, file, size * 1.25, flags) end
+    end
+    c.textW = c.sec:CreateFontString(nil, "OVERLAY")
+    BigFont(c.textW)
+    c.textW:SetTextColor(1, 0.65, 0.1)
+    c.textW:SetAlpha(0)
     if unit == "focus" then
       -- a small word over the seconds tells the second frame from the first
       c.tag = c.num:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -840,8 +853,10 @@ ApplyView = function(v)
       c.waitText:SetPoint("CENTER", v.hud, "CENTER", 0, 0)
       c.textN:ClearAllPoints()
       c.textN:SetPoint(point, v.hud, point, x, 0)
-      c.textU:ClearAllPoints()
-      c.textU:SetAllPoints(c.textN)
+      for _, fs in ipairs({ c.textU, c.textW }) do
+        fs:ClearAllPoints()
+        fs:SetPoint(point, v.hud, point, x, 0)
+      end
       for _, fs in ipairs({ c.textL, c.textM }) do
         fs:ClearAllPoints()
         fs:SetPoint(point, v.hud, point, x, 0)
@@ -1020,6 +1035,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
   if not okT then return false end
   Text("textN", text)
   Text("textU", text)
+  Text("textW", text)
   -- "Show from": hidden while more than the limit is left, and until the unit has lost
   -- enough for an estimate; while it waits for that, the dim "counting" sign
   local top = start - LostNeeded(unit, b.full, T)
@@ -1082,13 +1098,29 @@ local function ShowBand(t, k, T, cfg, long, plate)
   elseif not (Alpha("sec", 1) and Alpha("mss", 0) and Alpha("mins", 0)) then
     return false
   end
-  -- "Last seconds in red": the red text below the mark, the white one above it
+  -- white, then yellow (one mark for all frames), then red at the end: one of the three texts
+  local red = cfg.urgent > 0 and ShareAt(cfg.urgent, T, start) or 0
+  local warn = db.warn or 0
+  local yellow = (warn > cfg.urgent) and ShareAt(warn, T, start) or red
   if cfg.urgent > 0 then
-    local share = ShareAt(cfg.urgent, T, start)
-    Band(urgentCurve, share, true)
-    Band(normalCurve, share, false)
-    if not (Op("textU", unit, urgentCurve) and Op("textN", unit, normalCurve)) then return false end
-  elseif not (Alpha("textU", 0) and Alpha("textN", 1)) then
+    Band(urgentCurve, red, true)
+    if not Op("textU", unit, urgentCurve) then return false end
+  elseif not Alpha("textU", 0) then
+    return false
+  end
+  if yellow > red then
+    warnCurve:ClearPoints()
+    warnCurve:AddPoint(0, OFF)
+    warnCurve:AddPoint(red, ON)
+    warnCurve:AddPoint(math.min(yellow, 1), OFF)
+    if not Op("textW", unit, warnCurve) then return false end
+  elseif not Alpha("textW", 0) then
+    return false
+  end
+  if yellow > 0 then
+    Band(normalCurve, yellow, false)
+    if not Op("textN", unit, normalCurve) then return false end
+  elseif not Alpha("textN", 1) then
     return false
   end
   return true
