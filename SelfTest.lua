@@ -193,7 +193,13 @@ do
     -- errors outside the addon's own checks (scripts of frames) go into the list too
     if geterrorhandler and seterrorhandler then
       run.oldHandler = geterrorhandler()
-      seterrorhandler(function(e) Note(e) end)
+      -- only this addon's errors go into the list; other addons' go on to the handler they had
+      -- (BugSack and the like keep seeing them during the test)
+      local old = run.oldHandler
+      seterrorhandler(function(e)
+        local own = tostring(e):find("LastBreathForever", 1, true)
+        if own then Note(e) elseif old then return old(e) end
+      end)
     end
     ns.Print("self-test: %d settings, about %d s. Your settings come back at the end.", #run.steps,
       math.ceil(#run.steps * STEP))

@@ -3,6 +3,7 @@
 Ready for the raids (they open on 9 December):
 - Everything of the 0.2 updates in one stable version: the seconds on your target, your focus and every enemy's nameplate show one number for one enemy; white, then yellow, then big and red in the last seconds; the seconds beside the nameplates; more accurate solo and on trash; a warning when the game's enemy nameplates are off.
 - Tested in hundreds of dungeon fights in groups of two to five, without an error. Raids could not be tested before they open: tell us how your first raid goes (the lines of `/lbf check` help).
+- `/lbf selftest` lists only this addon's errors: other addons' errors still reach BugSack and the like while it runs.
 - `/lbf help` says the self-test takes about 45 seconds.
 
 **Last Breath Forever 0.2.7**
