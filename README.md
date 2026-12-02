@@ -10,7 +10,7 @@ An addon for **World of Warcraft: Forever** (WoW Forever, "Classic+", client 1.6
 die (TTD)** for your target, your focus and every enemy on its nameplate. See **about how many
 seconds your target has left** ("~12 s", longer times as "~2:30" or "~12 min"), live in combat:
 finish the long cast, switch targets, see which mob of a pull dies first, or save the potion and
-the cooldown for the last seconds. Solo, in a group, in dungeons and on bosses. Part of the
+the cooldown for the last seconds. Solo, in a group, in dungeons, on bosses and in raids. Part of the
 Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaForever).
 
 ![Time to die on every nameplate: which mob of a pull dies first](docs/images/time-to-die-on-nameplates.png)
@@ -20,6 +20,8 @@ Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaF
 | ![Seconds above every enemy of a dungeon pull](docs/images/every-enemy-of-the-pull.png) | ![About how many seconds your target has left, next to its frame](docs/images/time-to-die-live-in-combat.png) |
 | **The last seconds in red, the focus too** | **Settings: target, focus and nameplates** |
 | ![The last seconds in red; a second frame for the focus](docs/images/last-seconds-red-focus-frame.png) | ![The settings window: target, focus and nameplates in three columns](docs/images/settings-target-focus-nameplates.png) |
+| **White, yellow, red** | **One boss, one number** |
+| ![White, then yellow, then big and red in the last seconds](docs/images/white-yellow-red-last-seconds.png) | ![One boss, one number: target frame, focus frame and nameplate](docs/images/one-boss-one-number.png) |
 
 ## Time to die: what it shows
 
@@ -58,14 +60,14 @@ Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaF
 | `/lbf lock` | Locks them in place (a fight locks them too) |
 | `/lbf reset` | Puts them back in the middle of the screen |
 | `/lbf check` | Shows what the game answered in the last fights (for bug reports) |
-| `/lbf selftest` | Tries every setting for about 40 seconds and lists any error (`/lbf selftest stop` ends it) |
+| `/lbf selftest` | Tries every setting for about 45 seconds and lists any error (`/lbf selftest stop` ends it) |
 | `/lbf help` | Lists the commands |
 
 ## FAQ
 
 - **Which time to die (TTD) addon works in WoW Forever?** Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1), no other addons needed.
 - **How do I see when a boss will die in WoW Forever?** Put the boss in your target or focus: Last Breath Forever shows its seconds next to the frame, and the last seconds turn red, so you can keep the cooldown, trinket or potion for the finish.
-- **Which mob of a pull dies first?** Switch on the enemy nameplates: Last Breath Forever shows the seconds above or beside every enemy's nameplate that is being hit.
+- **Which mob of a pull dies first?** Switch on the enemy nameplates: Last Breath Forever shows the seconds beside every enemy's nameplate that is being hit.
 - **Is it exact?** No: an estimate from the fight so far, close in the last part of a fight, off by more when the damage suddenly changes.
 
 ## Install
