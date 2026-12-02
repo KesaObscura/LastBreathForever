@@ -1404,8 +1404,11 @@ test("/lbf selftest keeps only this addon's errors; other addons' go on to their
   h("Interface/AddOns/OtherAddon/Main.lua:5: attempt to call a nil value")
   h("Interface/AddOns/LastBreathForever/Core.lua:7: something broke")
   assert(#seen == 1 and seen[1]:find("OtherAddon"), "the other addon's error reached BugSack's handler")
+  -- another addon puts in its own handler during the test: it stays after the end
+  local mine = function() end
+  seterrorhandler(mine)
   SlashCmdList.LASTBREATHFOREVER("selftest stop")
-  local listed = false
+  assert(geterrorhandler() == mine, "another addon's new handler kept")
   for _, l in ipairs(M.chat) do if l:find("Core.lua:7", 1, true) then listed = true end end
   for _, l in ipairs(M.chat) do assert(not l:find("OtherAddon", 1, true), "listed another addon's error: " .. l) end
 end)

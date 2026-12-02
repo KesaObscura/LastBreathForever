@@ -139,7 +139,10 @@ do
   local function Finish(stopped)
     local db = ns.db
     ns.selfTestNote = nil
-    if run.oldHandler and seterrorhandler then seterrorhandler(run.oldHandler) end
+    -- back to the handler from before, unless another addon has put in its own meanwhile
+    if run.oldHandler and seterrorhandler and geterrorhandler and geterrorhandler() == run.handler then
+      seterrorhandler(run.oldHandler)
+    end
     Restore(db, db.selftestBackup)
     db.selftestBackup = nil
     pcall(Language, db)
@@ -196,10 +199,11 @@ do
       -- only this addon's errors go into the list; other addons' go on to the handler they had
       -- (BugSack and the like keep seeing them during the test)
       local old = run.oldHandler
-      seterrorhandler(function(e)
+      run.handler = function(e)
         local own = tostring(e):find("LastBreathForever", 1, true)
         if own then Note(e) elseif old then return old(e) end
-      end)
+      end
+      seterrorhandler(run.handler)
     end
     ns.Print("self-test: %d settings, about %d s. Your settings come back at the end.", #run.steps,
       math.ceil(#run.steps * STEP))
