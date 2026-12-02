@@ -471,6 +471,16 @@ Build = function()
   py = py - 30
   y = math.min(y, py)
 
+  -- one mark for all frames: yellow before the red, so one enemy has one colour everywhere
+  y = y - 6
+  local warn = Stepper(win, L.optWarn, L.tipWarn,
+    function() return db.warn end,
+    function(v) db.warn = v end,
+    { fmt = function(v) return v == 0 and L.optOff or Dur(v) end, next = InList(ns.WARNS) })
+  warn.label:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
+  control(warn.minus, warn.plus, warn.tipArea)
+  y = y - ROW
+
   -- what the seconds are, across both columns
   y = y - 4
   local note = Label(win, L.optNote, "GameFontDisableSmall")
@@ -529,7 +539,7 @@ Build = function()
   control(lang, langTip, lock, reset)
   win:SetHeight(-(y - 22 - 16))
   win.widgets = { show = show, sameAs = sameAs, lang = lang, lock = lock, reset = reset,
-    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt,
+    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn,
     leftRows = leftRows, rightRows = rightRows }
   ns.optionsWindow = win
 end

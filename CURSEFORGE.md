@@ -18,7 +18,7 @@ A small frame next to your target shows **"~12 s"** (longer times as "~2:30" or 
 
 ![Seconds above every enemy of a dungeon pull](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/every-enemy-of-the-pull.png)
 
-- **Last seconds in red**: from 5 s up to a minute before the end (10 s by default), for the cooldowns, trinkets and potions you keep for the finish.
+- **Yellow, then red**: the seconds turn yellow from about 20 s left, then bigger and red in the last seconds (from 5 s up to a minute before the end, 10 s by default), for the cooldowns, trinkets and potions you keep for the finish.
 - **Longer fights read easily:** "~2:30" above 90 s, "~12 min" above 10 minutes.
 
 ![The last seconds in red; a second frame for the focus](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/last-seconds-red-focus-frame.png)
@@ -33,6 +33,7 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left (5 minutes by default), or always.
 - **Last seconds in red**: off, 5, 10, 15, 20, 30 or 45 s, or 1 min.
+- **Yellow before the red** (all frames): off, 15, 20, 30 or 45 s, or 1 min.
 - **Only elites and bosses**, **size**, **icon**, the **"~"** before the seconds (on by default: the seconds are an estimate).
 - **Nameplates:** count enemies that are not your target, seconds above every nameplate, their own size and rules (from 30 s, 1 min or 1:30), above, right or left of the nameplate, moved up, down, left or right to fit your nameplate addon.
 - **Language**: your game's language or any of the 9; the window opens where you left it.
