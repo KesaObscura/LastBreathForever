@@ -92,4 +92,22 @@ make("04_last_seconds_focus.png", "Save the cooldown for the end",
 # 20 Nov, 0.2.2: the settings window with the new time labels (focus and nameplates with their own rows)
 opts = shot("191538", (36, 322, 1152, 776), 1.06)
 make("05_settings.png", "Target, focus, nameplates: your way", None, opts)
+# 1 Dec, Scarlet Monastery (0.2.7): the three colours, three shots of the target frame side by side
+from PIL import Image as _I
+_parts = [shot(n, (1058, 213, 1270, 306), 1.55) for n in ("181332", "181224", "181927")]
+_im = _I.new("RGB", (sum(p.width for p in _parts) + 52, max(p.height for p in _parts) + 44), (16, 19, 28))
+_x, _f = 0, ImageFont.truetype(SUBF, 24)
+for _p, _t, _c in zip(_parts, ("30 s left: white", "12 s: yellow", "3 s: red and bigger"),
+                      ((240, 240, 240), (255, 176, 40), (255, 90, 100))):
+    _im.paste(_p, (_x, 0))
+    _d = ImageDraw.Draw(_im)
+    _d.text((_x + (_p.width - _d.textlength(_t, font=_f)) / 2, _p.height + 8), _t, font=_f, fill=_c)
+    _x += _p.width + 26
+make("06_white_yellow_red.png", "White, yellow, red",
+     "The seconds turn yellow before the end and red, bigger, in the last seconds.", _im)
+# 1 Dec: a boss as target and focus and its nameplate, one number; a pet owner's and two
+# target-of-target names blurred
+one = shot("181638", (722, 160, 1560, 385), 1.42, [(700, 204, 780, 224), (1205, 308, 1285, 330), (1460, 334, 1540, 356)])
+make("07_one_enemy_one_number.png", "One boss, one number",
+     "Target frame, focus frame and its nameplate show the same seconds.", one)
 social(shot("172220", (760, 172, 1300, 335), 1.2))
