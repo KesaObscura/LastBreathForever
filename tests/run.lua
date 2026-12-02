@@ -1409,7 +1409,9 @@ test("/lbf selftest keeps only this addon's errors; other addons' go on to their
   seterrorhandler(mine)
   SlashCmdList.LASTBREATHFOREVER("selftest stop")
   assert(geterrorhandler() == mine, "another addon's new handler kept")
+  local listed = false
   for _, l in ipairs(M.chat) do if l:find("Core.lua:7", 1, true) then listed = true end end
+  assert(listed, "this addon's error is listed")
   for _, l in ipairs(M.chat) do assert(not l:find("OtherAddon", 1, true), "listed another addon's error: " .. l) end
 end)
 
