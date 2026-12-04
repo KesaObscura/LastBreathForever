@@ -1395,6 +1395,26 @@ test("/lbf selftest cut off by a reload: the settings come back at the next logi
   assert(ns.db.selftestBackup == nil and sameSettings(before, settingsOf(ns.db)))
 end)
 
+test("/lbf selftest keeps only this addon's errors; other addons' go on to their handler", function()
+  local ns = fresh()
+  local seen = {}
+  seterrorhandler(function(e) seen[#seen + 1] = e end)
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  local h = geterrorhandler()
+  h("Interface/AddOns/OtherAddon/Main.lua:5: attempt to call a nil value")
+  h("Interface/AddOns/LastBreathForever/Core.lua:7: something broke")
+  assert(#seen == 1 and seen[1]:find("OtherAddon"), "the other addon's error reached BugSack's handler")
+  -- another addon puts in its own handler during the test: it stays after the end
+  local mine = function() end
+  seterrorhandler(mine)
+  SlashCmdList.LASTBREATHFOREVER("selftest stop")
+  assert(geterrorhandler() == mine, "another addon's new handler kept")
+  local listed = false
+  for _, l in ipairs(M.chat) do if l:find("Core.lua:7", 1, true) then listed = true end end
+  assert(listed, "this addon's error is listed")
+  for _, l in ipairs(M.chat) do assert(not l:find("OtherAddon", 1, true), "listed another addon's error: " .. l) end
+end)
+
 test("/lbf selftest covers every setting: a new setting needs its steps (or a reason to skip it)", function()
   local ns = fresh()
   local keys = {}

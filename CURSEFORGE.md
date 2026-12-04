@@ -1,6 +1,6 @@
-**Time to die (TTD) for World of Warcraft: Forever (WoW Forever, Classic+): about how many seconds your target and every enemy have left, also above their nameplates.**
+**Time to die (TTD) for World of Warcraft: Forever (WoW Forever, Classic+): about how many seconds your target, your focus and every enemy have left, also at their nameplates. Ready for dungeons and the raids.**
 
-A small frame next to your target shows **"~12 s"** (longer times as "~2:30" or "~12 min"), live in combat, and the same seconds stand **above every enemy's nameplate**. Finish the long cast or switch targets, see which mob of a pull dies first, keep the potion, the trinket and the cooldown for the last seconds, and see when a boss is about to go down. Solo, in a group, in dungeons and on bosses. For every class: damage dealers, tanks and healers.
+A small frame next to your target shows **"~12 s"** (longer times as "~2:30" or "~12 min"), live in combat, and the same seconds stand **at every enemy's nameplate**. White, then yellow, then big and red in the last seconds. Finish the long cast or switch targets, see which mob of a pull dies first, keep the potion, the trinket and the cooldown for the last seconds, and see when a boss is about to go down. Solo, in a group, in dungeons, on bosses and in raids. For every class: damage dealers, tanks and healers.
 
 ![Time to die on every nameplate: which mob of a pull dies first](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/time-to-die-on-nameplates.png)
 
@@ -21,11 +21,15 @@ A small frame next to your target shows **"~12 s"** (longer times as "~2:30" or 
 - **Yellow, then red**: the seconds turn yellow from about 20 s left, then bigger and red in the last seconds (from 5 s up to a minute before the end, 10 s by default), for the cooldowns, trinkets and potions you keep for the finish.
 - **Longer fights read easily:** "~2:30" above 90 s, "~12 min" above 10 minutes.
 
+![White, then yellow, then big and red in the last seconds](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/white-yellow-red-last-seconds.png)
+
 ![The last seconds in red; a second frame for the focus](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/last-seconds-red-focus-frame.png)
 
 ## Healers: keep the boss on your focus
 
 Switch on the **focus frame** and `/focus` the boss: its seconds stay on screen while an ally is your target. Damage dealers use the same for the boss while they kill adds. When your target is your focus, both frames show the same seconds.
+
+![One boss, one number: target frame, focus frame and nameplate](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/one-boss-one-number.png)
 
 ## Settings
 
@@ -35,7 +39,7 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 - **Last seconds in red**: off, 5, 10, 15, 20, 30 or 45 s, or 1 min.
 - **Yellow before the red** (all frames): off, 15, 20, 30 or 45 s, or 1 min.
 - **Only elites and bosses**, **size**, **icon**, the **"~"** before the seconds (on by default: the seconds are an estimate).
-- **Nameplates:** count enemies that are not your target, seconds above every nameplate, their own size and rules (from 30 s, 1 min or 1:30), above, right or left of the nameplate, moved up, down, left or right to fit your nameplate addon.
+- **Nameplates:** count enemies that are not your target, seconds at every nameplate, their own size and rules (from 30 s, 1 min or 1:30), above, right or left of the nameplate, moved up, down, left or right to fit your nameplate addon.
 - **Language**: your game's language or any of the 9; the window opens where you left it.
 - Unlock the frames to drag them anywhere; a fight locks them again.
 
@@ -49,28 +53,29 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 | `/lbf unlock` / `/lbf lock` | move the frames / lock them |
 | `/lbf reset` | put the frames back in the middle of the screen |
 | `/lbf check` | what the game answered in the last fights, for bug reports |
-| `/lbf selftest` | tries every setting for about 40 seconds and lists any error with the setting it came from; your settings come back (`/lbf selftest stop` ends it) |
+| `/lbf selftest` | tries every setting for about 45 seconds and lists any error with the setting it came from; your settings come back (`/lbf selftest stop` ends it) |
 | `/lbf help` | list the commands |
 
 ## FAQ
 
 - **Which time to die (TTD) addon works in WoW Forever?** Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1), no other addons needed.
 - **How do I see when a boss will die in WoW Forever?** Put the boss in your target or focus: Last Breath Forever shows its seconds next to the frame, and the last seconds turn red, so you can keep the cooldown, trinket or potion for the finish.
-- **Which mob of a pull dies first?** Switch on the enemy nameplates: Last Breath Forever shows the seconds above or beside every enemy's nameplate that is being hit.
+- **Which mob of a pull dies first?** Switch on the enemy nameplates: Last Breath Forever shows the seconds beside every enemy's nameplate that is being hit.
+- **Does it work in raids?** It is made for every fight in WoW Forever, raids included; raids open on 9 December, so tell us how your first raid goes.
 - **Is it exact?** No addon can be exact here: the number is an estimate from the fight so far. It is close in the last part of a fight and can be off by a lot when the damage suddenly changes.
 - **Why is there no number at the start of a fight?** The first seconds of a pull say too little (the tank alone, then the group). A number that is three times too high would cost you a cooldown; the dim icon says the addon is counting.
 - **Does it work in WoW Classic Era, Hardcore or retail?** No. It is made for World of Warcraft: Forever (client 1.60.1) and its addon rules.
 - **I switched to an add and back to the boss in a dungeon, and the number took a moment.** Keep the enemy nameplates switched on (the addon then counts every enemy all fight long), or put the boss on your focus.
 - **No seconds on the nameplates?** Switch on the enemy nameplates in the game (the settings window says when they are off). The seconds show only above enemies that are being hit, and only for the last seconds (30 s by default; up to 1:30 in the settings).
-- **The numbers of a big pull sit on top of each other.** Put them to the right or left of the nameplates (Nameplates column, "Place on the nameplate"): then every number stays in the row of its own enemy. Smaller seconds help too.
+- **The numbers of a big pull sit on top of each other.** Right of the nameplate (the default for new installs) keeps every number in the row of its own enemy. When the game's nameplates themselves overlap in a big pull, their numbers overlap too: smaller seconds or "Show from: 30 s" help.
 - **Does it need other addons?** No libraries, nothing else.
 
 ## Tested so far
 
-- **In the live game**, priest level 24-32: solo in the open world, in a group of five in dungeons, on dungeon bosses, with the boss as target and as focus, in English and Russian.
-- **Seconds on the nameplates:** a whole dungeon run in a group of five, six bosses and their adds and more than twenty trash pulls.
-- Accuracy checked against the real kill time on more than a dozen boss fights and many solo fights.
-- **Not confirmed in game yet:** raids. Playing one? Tell us in the comments.
+- **In the live game**, priest level 24-39: solo in the open world and in groups of two to five in Wailing Caverns, the Stockade, Razorfen Kraul, Gnomeregan and the Scarlet Monastery, on more than twenty dungeon bosses, with the boss as target and as focus, in English and Russian.
+- **Hundreds of fights** with the seconds on the nameplates, up to eight at once, without an error; `/lbf selftest` clean in and out of combat.
+- Accuracy checked against the real kill time on dozens of boss fights and many solo fights.
+- **Raids:** they open on 9 December, so nobody could test them yet. Playing one? Tell us how it went in the comments (the lines of `/lbf check` help a lot).
 
 ## More Forever addons
 
