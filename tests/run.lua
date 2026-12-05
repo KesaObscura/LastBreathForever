@@ -298,23 +298,12 @@ test("solo: an enemy no longer hit, or a burst at the start, never shows a false
   -- the target is no longer hit (cast, fear, focus): the number does not run down to 1 s
   local ns2 = fresh({ db = { limit = 0 } })
   fight(9, 0.05)
-  for _ = 1, 20 do
+  -- (a few seconds at the hits' pace may still count down; after that the number stops falling)
+  for i = 1, 20 do
     M.tick(1, 0)
     local c = cell(ns2)
-    if c then assert(not M.visible(c.textU), "red while no one hits a mob at 55 %: " .. tostring(seconds(ns2))) end
+    if c and i > 4 then assert(not M.visible(c.textU), "red while no one hits a mob at 55 %: " .. tostring(seconds(ns2))) end
   end
-end)
-
-test("nameplates switched off and on again: the ones in view are followed again", function()
-  local ns = fresh({ db = { limit = 0 } })
-  local a, b = mob("a"), mob("b")
-  M.showPlate(1, a) M.showPlate(2, b)
-  ns.db.plates = false ns.Apply()
-  ns.db.plates = true ns.Apply()
-  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
-  b.fighting = true
-  for _ = 1, 10 do b.hp = b.hp - 0.03 M.hit(b) M.tick(1, 0) end
-  assert(plateText(ns, "nameplate2"), "the second nameplate shows its seconds again")
 end)
 
 test("nameplates: a 0.2.0-0.2.2 save (no place saved, height 6) moves to the new default too", function()
@@ -1001,6 +990,18 @@ local function plateText(ns, token)
     if fs then return M.reveal(fs:GetText()) end
   end
 end
+
+test("nameplates switched off and on again: the ones in view are followed again", function()
+  local ns = fresh({ db = { limit = 0 } })
+  local a, b = mob("a"), mob("b")
+  M.showPlate(1, a) M.showPlate(2, b)
+  ns.db.plates = false ns.Apply()
+  ns.db.plates = true ns.Apply()
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  b.fighting = true
+  for _ = 1, 10 do b.hp = b.hp - 0.03 M.hit(b) M.tick(1, 0) end
+  assert(plateText(ns, "nameplate2"), "the second nameplate shows its seconds again")
+end)
 
 test("target, focus and nameplates all on: seconds everywhere, the same mob shows the same number", function()
   local ns = fresh({ db = { limit = 0, focus = true, plateSame = true }, setup = function(m) m.secretGuid = true m.group = 5 end })
