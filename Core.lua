@@ -118,7 +118,7 @@ local function InList(list, v)
 end
 
 -- places at the nameplate that earlier versions gave by default: a player who kept one gets the new one
-local OLD_PLATE_PLACES = { { "TOP", 6, 0 }, { "RIGHT", 6, 0 } }
+local OLD_PLATE_PLACES = { { "TOP", 6, 0 }, { "RIGHT", 6, 0 }, { nil, 6, 0 } }
 
 local function InitDB()
   if type(LastBreathForeverDB) ~= "table" then LastBreathForeverDB = {} end
@@ -558,6 +558,10 @@ local function ForgetEvaded()
   if Evaded(cur, now) then Clear(cur) plateStat.reset = plateStat.reset + 1 end
   if Evaded(focusTrack, now) then Clear(focusTrack) end
   for _, t in pairs(plateTracks) do if Evaded(t, now) then Clear(t) end end
+  -- a count kept for the target or focus while its nameplate is away: evaded, it is let go too
+  for unit, t in pairs(platesOf) do
+    if t.orphan and Evaded(t, now) then DropOrphan(unit) end
+  end
 end
 
 -- is `a` the same unit as `b`? true / false, or nil when the game does not say
@@ -825,10 +829,19 @@ local function Enabled(v)
 end
 
 local ApplyView
+local platesWere
 function ns.Apply()
   if not db.plates then
     for token in pairs(plateTracks) do PlateRemoved(token) end
+  elseif platesWere == false then
+    -- switched on again: the nameplates already in view are followed from now on
+    for i = 1, 40 do
+      local token = "nameplate" .. i
+      if not plateTracks[token] and Bool(UnitExists, token) == true then PlateAdded(token) end
+    end
+    FindPlates()
   end
+  platesWere = db.plates
   for _, v in ipairs(views) do ApplyView(v) end
   for _, v in pairs(plateViews) do ApplyView(v) end
   lockBtn:SetShown(not db.locked)
@@ -1020,7 +1033,8 @@ local function ShowBand(t, k, T, cfg, long, plate)
   local limit = cfg.limit > 0 and cfg.limit or CAP
   if plate and limit > LONG then limit = LONG end
   -- the seconds: points up to the first one past what can be shown
-  local upTo = math.min(limit, LONG)
+  -- always up to LONG: every frame of the enemy (whatever its own "Show from") reads one answer
+  local upTo = LONG
   ttdCurve:ClearPoints()
   ttdCurve:AddPoint(0, 0)
   for i = 1, #SECONDS do
@@ -1121,7 +1135,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
   end
   if yellow > red then
     warnCurve:ClearPoints()
-    warnCurve:AddPoint(0, OFF)
+    if red > 0 then warnCurve:AddPoint(0, OFF) end
     warnCurve:AddPoint(red, ON)
     warnCurve:AddPoint(math.min(yellow, 1), OFF)
     if not Op("textW", unit, warnCurve) then return false end
@@ -1156,7 +1170,7 @@ local function AddJob(v, t)
   nJobs = nJobs + 1
   local j = jobs[nJobs]
   if not j then j = { views = {} } jobs[nJobs] = j end
-  j.t, j.cfg, j.plate, j.n = t, cfg, plate, 1
+  j.t, j.cfg, j.plate, j.n, j.isTarget = t, cfg, plate, 1, nil
   j.views[1] = v
 end
 
@@ -1221,12 +1235,14 @@ local function Work(clock, t0)
       local gap = (t.lastHit - t.hit) / (t.hits - 1)
       local T = now - t.hit + gap
       local unit = t.unit
-      if not Grouped() then
+      local u = now - t.lastHit
+      if not Grouped() and t.lastHit - t.hit >= MIN_TIME and u <= 2 * gap then
         -- solo: hits come slowly and the health only moves on a hit, so count from the last
-        -- hit and go on counting down between hits (instead of going up until the next one)
-        local u = now - t.lastHit
+        -- hit and go on counting down between hits (instead of going up until the next one).
+        -- Only while the hits keep coming at their pace: a burst at the start, or an enemy
+        -- no longer hit (focus, crowd control) is counted from the first hit as in a group
         j.T, j.shift = T - u, u - gap / 2
-      elseif not Boss(unit) then
+      elseif Grouped() and not Boss(unit) then
         -- group trash: the first seconds of a pull (the tank alone) say too little
         j.T, j.shift = math.max(T - TRASH_EARLY, 0.6 * T), 0
       else
@@ -1342,6 +1358,13 @@ local function Update()
 end
 ns.Update = Update
 ns.ForceCycle = function() forceCycle = true end
+-- a new target or focus: the cycle running is dropped at once with all it has not written yet
+-- (it would read the new unit through the old count), the old seconds are hidden
+local function DropCycle()
+  qi, qk, np = nJobs + 1, 0, 0
+  forceCycle = true
+  for _, v in ipairs(views) do HideCells(v) end
+end
 
 ------------------------------------------------------------------------
 -- what the game answered (for bug reports): /lbf check
@@ -1437,6 +1460,8 @@ ev:SetScript("OnUpdate", function(_, elapsed)
   if ok and qi <= nJobs then
     ok, err = pcall(Work, clock, t0)
     if ok and err then ok, err = pcall(Flush) end
+    -- an error half way: the rest of this cycle and its writes are dropped, the next one starts anew
+    if not ok then qi, qk, np = nJobs + 1, 0, 0 end
   end
   if not ok then
     if ns.selfTestNote then ns.selfTestNote(tostring(err)) end
@@ -1526,7 +1551,8 @@ local function OnEvent(_, event, a1)
   elseif event == "PLAYER_TARGET_CHANGED" then
     DropOrphan("target")
     TargetChanged()
-    forceCycle = true
+    DropCycle()
+    acc = TICK
     FindPlates()
     if views[1] then Place(views[1]) end
     if views[2] then Place(views[2]) end
@@ -1538,7 +1564,8 @@ local function OnEvent(_, event, a1)
   elseif event == "PLAYER_FOCUS_CHANGED" then
     DropOrphan("focus")
     FocusChanged()
-    forceCycle = true
+    DropCycle()
+    acc = TICK
     FindPlates()
   elseif event == "ENCOUNTER_START" then
     encounter = Plain(function() return a1 end) or 0

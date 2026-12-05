@@ -285,6 +285,43 @@ test("white, then yellow (one mark for all frames), then red and bigger at the e
   end
 end)
 
+test("solo: an enemy no longer hit, or a burst at the start, never shows a false ~1 s in red", function()
+  -- a burst: three hits at once take 15 %, then a long cast
+  local ns = fresh({ db = { limit = 0 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 3 do M.hp = M.hp - 0.05 M.hit() end
+  for _ = 1, 14 do
+    M.tick(0.2, 0)
+    local c = cell(ns)
+    if c then assert(not M.visible(c.textU), "red right after a burst at 85 %: " .. tostring(seconds(ns))) end
+  end
+  -- the target is no longer hit (cast, fear, focus): the number does not run down to 1 s
+  local ns2 = fresh({ db = { limit = 0 } })
+  fight(9, 0.05)
+  for _ = 1, 20 do
+    M.tick(1, 0)
+    local c = cell(ns2)
+    if c then assert(not M.visible(c.textU), "red while no one hits a mob at 55 %: " .. tostring(seconds(ns2))) end
+  end
+end)
+
+test("nameplates switched off and on again: the ones in view are followed again", function()
+  local ns = fresh({ db = { limit = 0 } })
+  local a, b = mob("a"), mob("b")
+  M.showPlate(1, a) M.showPlate(2, b)
+  ns.db.plates = false ns.Apply()
+  ns.db.plates = true ns.Apply()
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  b.fighting = true
+  for _ = 1, 10 do b.hp = b.hp - 0.03 M.hit(b) M.tick(1, 0) end
+  assert(plateText(ns, "nameplate2"), "the second nameplate shows its seconds again")
+end)
+
+test("nameplates: a 0.2.0-0.2.2 save (no place saved, height 6) moves to the new default too", function()
+  local ns = fresh({ db = { plateY = 6, plates = true } })
+  assert(ns.db.plateAt == "LEFT" and ns.db.plateY == 24 and ns.db.plateX == 60)
+end)
+
 test("a target first hit below 20 % shows nothing", function()
   local ns = fresh()
   M.hp = 0.18

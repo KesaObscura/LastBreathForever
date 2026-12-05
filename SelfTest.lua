@@ -200,7 +200,8 @@ do
       -- (BugSack and the like keep seeing them during the test)
       local old = run.oldHandler
       run.handler = function(e)
-        local own = tostring(e):find("LastBreathForever", 1, true)
+        -- after the test (another addon kept this handler in its chain): everything goes on
+        local own = run and tostring(e):find("LastBreathForever", 1, true)
         if own then Note(e) elseif old then return old(e) end
       end
       seterrorhandler(run.handler)
