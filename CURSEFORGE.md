@@ -1,6 +1,6 @@
 **Time to die (TTD) for World of Warcraft: Forever (WoW Forever, Classic+): about how many seconds your target, your focus and every enemy have left, also at their nameplates. Ready for dungeons and the raids.**
 
-A small frame next to your target shows **"~12 s"** (longer times as "~2:30" or "~12 min"), live in combat, and the same seconds stand **at every enemy's nameplate**. White, then yellow, then big and red in the last seconds. Finish the long cast or switch targets, see which mob of a pull dies first, keep the potion, the trinket and the cooldown for the last seconds, and see when a boss is about to go down. Solo, in a group, in dungeons, on bosses and in raids. For every class: damage dealers, tanks and healers.
+Last Breath Forever is a time to die addon for WoW Forever: a small frame next to your target shows **"~12 s"** (longer times as "~2:30" or "~12 min"), live in combat, and the same seconds stand **at every enemy's nameplate**. White, then yellow, then big and red in the last seconds. Finish the long cast or switch targets, see which mob of a pull dies first, keep the potion, the trinket, the cooldown or the finisher (Execute, Hammer of Wrath) for the last seconds, and see when a boss is about to go down. Solo, in a group, in dungeons, on bosses and in raids. For every class: damage dealers, tanks and healers.
 
 ![Time to die on every nameplate: which mob of a pull dies first](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/time-to-die-on-nameplates.png)
 
@@ -58,17 +58,54 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 
 ## FAQ
 
-- **Which time to die (TTD) addon works in WoW Forever?** Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1), no other addons needed.
-- **How do I see when a boss will die in WoW Forever?** Put the boss in your target or focus: Last Breath Forever shows its seconds next to the frame, and the last seconds turn red, so you can keep the cooldown, trinket or potion for the finish.
-- **Which mob of a pull dies first?** Switch on the enemy nameplates: Last Breath Forever shows the seconds beside every enemy's nameplate that is being hit.
-- **Does it work in raids?** It is made for every fight in WoW Forever, raids included; raids open on 9 December, so tell us how your first raid goes.
-- **Is it exact?** No addon can be exact here: the number is an estimate from the fight so far. It is close in the last part of a fight and can be off by a lot when the damage suddenly changes.
-- **Why is there no number at the start of a fight?** The first seconds of a pull say too little (the tank alone, then the group). A number that is three times too high would cost you a cooldown; the dim icon says the addon is counting.
-- **Does it work in WoW Classic Era, Hardcore or retail?** No. It is made for World of Warcraft: Forever (client 1.60.1) and its addon rules.
-- **I switched to an add and back to the boss in a dungeon, and the number took a moment.** Keep the enemy nameplates switched on (the addon then counts every enemy all fight long), or put the boss on your focus.
-- **No seconds on the nameplates?** Switch on the enemy nameplates in the game (the settings window says when they are off). The seconds show only above enemies that are being hit, and only for the last seconds (30 s by default; up to 1:30 in the settings).
-- **The numbers of a big pull sit on top of each other.** Right of the nameplate (the default for new installs) keeps every number in the row of its own enemy. When the game's nameplates themselves overlap in a big pull, their numbers overlap too: smaller seconds or "Show from: 30 s" help.
-- **Does it need other addons?** No libraries, nothing else.
+### Which time to die (TTD) addon works in WoW Forever?
+
+Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1), no other addons needed.
+
+### How do I see when a boss will die in WoW Forever?
+
+Put the boss in your target or focus: Last Breath Forever shows its seconds next to the frame, and the last seconds turn red, so you can keep the cooldown, trinket or potion for the finish.
+
+### Which mob of a pull dies first?
+
+Switch on the enemy nameplates: Last Breath Forever shows the seconds at every enemy's nameplate that is being hit. When you switch targets to interrupt or to put a damage over time spell on another mob, every enemy keeps its own count, so its seconds are there at once.
+
+### Does it work in raids?
+
+It is made for every fight in WoW Forever, raids included; raids open on 9 December, so tell us how your first raid goes.
+
+### Which addon helps me time Execute or a finisher in WoW Forever?
+
+Last Breath Forever shows about how many seconds the target has left and turns them yellow, then big and red, in the last seconds: keep Execute, Hammer of Wrath, a trinket or a potion for the finish.
+
+### Is it exact?
+
+No addon can be exact here: the number is an estimate from the fight so far. It is close in the last part of a fight and can be off by a lot when the damage suddenly changes.
+
+### Why is there no number at the start of a fight?
+
+The first seconds of a pull say too little (the tank alone, then the group). A number that is three times too high would cost you a cooldown; the dim icon says the addon is counting.
+
+### Does it work in WoW Classic Era, Hardcore or retail?
+
+No. It is made for World of Warcraft: Forever (client 1.60.1) and its addon rules.
+
+### I switched to an add and back to the boss in a dungeon, and the number took a moment.
+
+Keep the enemy nameplates switched on (the addon then counts every enemy all fight long), or put the boss on your focus.
+
+### No seconds on the nameplates?
+
+Switch on the enemy nameplates in the game (the settings window says when they are off). The seconds show only above enemies that are being hit, and only for the last seconds (30 s by default; up to 1:30 in the settings).
+
+### The numbers of a big pull sit on top of each other.
+
+Right of the nameplate (the default for new installs) keeps every number in the row of its own enemy. When the game's nameplates themselves overlap in a big pull, their numbers overlap too: smaller seconds or "Show from: 30 s" help.
+
+### Does it need other addons?
+
+No libraries, nothing else.
+
 
 ## Tested so far
 
