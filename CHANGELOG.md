@@ -1,3 +1,7 @@
+**Last Breath Forever 1.0.1**
+
+- New place for the seconds at the nameplates: over the left end of the game's own nameplates, just above the health bar, clear of the name, the level and your debuffs. New installs get it, and so does everyone who never changed the place at the nameplate; your own choice stays as it is.
+
 **Last Breath Forever 1.0.0**
 
 Ready for the raids (they open on 9 December):

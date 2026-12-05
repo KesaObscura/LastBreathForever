@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "1.0.0"
+ns.VERSION = "1.0.1"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -54,10 +54,10 @@ local DEFAULTS = {
   allPlates = true, -- seconds above every enemy's nameplate
   plateSame = false, -- the nameplates use the target frame's settings (own ones by default)
   warn = 20,       -- seconds: yellow from here down until the red (all frames; 0 = off)
-  plateAt = "RIGHT", -- where the seconds stand at the nameplate: right of it (each number in its own
-                     -- enemy's row, also when nameplates are stacked), above it or left of it
-  plateY = 6,      -- moved up (+) or down (-) from there (pixels)
-  plateX = 0,      -- moved right (+) or left (-) from there (pixels)
+  plateAt = "LEFT", -- where the seconds stand at the nameplate: from its left edge (with the offsets
+                    -- below: over the left end of the game's own nameplates), right of it or above it
+  plateY = 24,     -- moved up (+) or down (-) from there (pixels)
+  plateX = 60,     -- moved right (+) or left (-) from there (pixels)
   language = "auto", -- "auto" = the game's language, else one of ns.LANGUAGES
 }
 ns.DEFAULTS = DEFAULTS
@@ -117,9 +117,20 @@ local function InList(list, v)
   return false
 end
 
+-- places at the nameplate that earlier versions gave by default: a player who kept one gets the new one
+local OLD_PLATE_PLACES = { { "TOP", 6, 0 }, { "RIGHT", 6, 0 } }
+
 local function InitDB()
   if type(LastBreathForeverDB) ~= "table" then LastBreathForeverDB = {} end
   db = LastBreathForeverDB
+  if not db.platePlace2 then
+    db.platePlace2 = true -- once: later choices of the player are never changed
+    for _, o in ipairs(OLD_PLATE_PLACES) do
+      if db.plateAt == o[1] and db.plateY == o[2] and (db.plateX == o[3] or db.plateX == nil) then
+        db.plateAt, db.plateY, db.plateX = nil, nil, nil -- the new defaults fill them in below
+      end
+    end
+  end
   for k, v in pairs(DEFAULTS) do
     if type(db[k]) ~= type(v) then db[k] = v end
   end

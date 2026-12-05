@@ -37,8 +37,8 @@ Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaF
   your target and its seconds are there at once. Bosses and adds alike, also in dungeons.
 - **Time to die on nameplates**: small seconds at every enemy that is being hit, also the
   target's and the focus's: see which mob of a pull goes down first. The same enemy shows the
-  same number everywhere. Only for the last 30 s by default (up to 1:30), right of the
-  nameplate (or above or left of it); size, place and the rest can be set.
+  same number everywhere. Only for the last 30 s by default (up to 1:30), over the left end
+  of the nameplate (or right of it, above it or left of it); size, place and the rest can be set.
 - **Yellow, then red**: yellow from about 20 s (one setting for all frames), then bigger red
   numbers for the last seconds.
 - **Last seconds in red**: from 5 s up to a minute before the end (10 s by default), for the

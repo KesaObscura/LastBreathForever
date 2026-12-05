@@ -463,7 +463,7 @@ test("settings: every control has a tooltip, also the greyed-out ones", function
   assert(#win.controls == 58, "controls: " .. #win.controls)
   local py = win.widgets.plateY
   py.plus.scripts.OnClick(py.plus)
-  assert(ns.db.plateY == 8, "height: steps of 2")
+  assert(ns.db.plateY == 26, "height: steps of 2")
   for _ = 1, 40 do py.plus.scripts.OnClick(py.plus) end
   assert(ns.db.plateY == 60 and not py.plus:IsEnabled(), "height: up to 60")
   for i, c in ipairs(win.controls) do
@@ -1013,8 +1013,8 @@ end)
 test("nameplates with their own settings", function()
   local ns = fresh({ db = { limit = 0 } })
   assert(ns.db.plateSame == false and ns.db.p.scale == 0.8 and ns.db.p.limit == 30 and ns.db.p.urgent == 10
-    and ns.db.p.icon == false and ns.db.p.tilde == false and ns.db.plateAt == "RIGHT",
-    "own settings by default: 80 %, no icon, no ~, from 30 s, red from 10 s like the target, right of the plate")
+    and ns.db.p.icon == false and ns.db.p.tilde == false and ns.db.plateAt == "LEFT" and ns.db.plateY == 24 and ns.db.plateX == 60,
+    "own settings by default: 80 %, no icon, no ~, from 30 s, red from 10 s like the target, over the left end of the plate")
   local b = mob("x") M.showPlate(1, b)
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
   for _ = 1, 6 do b.hp = b.hp - 0.012 M.hit(b) M.tick(1, 0) end
@@ -1165,9 +1165,21 @@ test("nameplates: the seconds stand above, right or left of the nameplate, moved
   assert(ns.db.plateY == -60 and not w.plateY.minus:IsEnabled(), "down to -60")
 end)
 
+test("nameplates: a place kept from an earlier default moves to the new one, once; own choices stay", function()
+  for _, old in ipairs({ { "TOP", 6, 0 }, { "RIGHT", 6, 0 }, { "TOP", 6, nil } }) do
+    local ns = fresh({ db = { plateAt = old[1], plateY = old[2], plateX = old[3] } })
+    assert(ns.db.plateAt == "LEFT" and ns.db.plateY == 24 and ns.db.plateX == 60, "moved from " .. old[1])
+  end
+  local ns = fresh({ db = { plateAt = "RIGHT", plateY = 10, plateX = 0 } })
+  assert(ns.db.plateAt == "RIGHT" and ns.db.plateY == 10, "own height kept")
+  -- after the move, choosing the old place again is kept
+  ns = fresh({ db = { platePlace2 = true, plateAt = "RIGHT", plateY = 6, plateX = 0 } })
+  assert(ns.db.plateAt == "RIGHT" and ns.db.plateY == 6 and ns.db.plateX == 0, "a later own choice is kept")
+end)
+
 test("nameplates: a broken saved place or offset goes back to the default", function()
   local ns = fresh({ db = { plateAt = "MIDDLE", plateX = 500, plateY = -61 } })
-  assert(ns.db.plateAt == "RIGHT" and ns.db.plateX == 0 and ns.db.plateY == 6)
+  assert(ns.db.plateAt == "LEFT" and ns.db.plateX == 60 and ns.db.plateY == 24)
   ns = fresh({ db = { plateAt = "LEFT", plateX = -100, plateY = 60 } })
   assert(ns.db.plateAt == "LEFT" and ns.db.plateX == -100 and ns.db.plateY == 60, "the ends are kept")
 end)
