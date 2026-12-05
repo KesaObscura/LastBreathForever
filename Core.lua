@@ -1236,7 +1236,7 @@ local function Work(clock, t0)
       local T = now - t.hit + gap
       local unit = t.unit
       local u = now - t.lastHit
-      if not Grouped() and t.lastHit - t.hit >= MIN_TIME and u <= 2 * gap then
+      if not Grouped() and t.lastHit - t.hit >= MIN_TIME and u <= 3 * gap then
         -- solo: hits come slowly and the health only moves on a hit, so count from the last
         -- hit and go on counting down between hits (instead of going up until the next one).
         -- Only while the hits keep coming at their pace: a burst at the start, or an enemy
@@ -1297,6 +1297,8 @@ local function Update()
   if forceCycle and not collecting then
     -- a new target or focus: the cycle running is dropped, its numbers would come late
     qi, qk, collecting = nJobs + 1, 0, true
+    -- what it would have written is gone: the next cycle writes the minutes texts again
+    for i = 1, nJobs do for k = 1, jobs[i].n do jobs[i].views[k].longAt = nil end end
   end
   if collecting then
     nJobs, qi, qk, cycleAt, forceCycle = 0, 1, 0, now, false
@@ -1361,9 +1363,10 @@ ns.ForceCycle = function() forceCycle = true end
 -- a new target or focus: the cycle running is dropped at once with all it has not written yet
 -- (it would read the new unit through the old count), the old seconds are hidden
 local function DropCycle()
+  for i = 1, nJobs do for k = 1, jobs[i].n do jobs[i].views[k].longAt = nil end end
   qi, qk, np = nJobs + 1, 0, 0
   forceCycle = true
-  for _, v in ipairs(views) do HideCells(v) end
+  for _, v in ipairs(views) do HideCells(v) v.longAt = nil end
 end
 
 ------------------------------------------------------------------------
@@ -1573,6 +1576,8 @@ local function OnEvent(_, event, a1)
     CheckLine("boss")
     encounter = nil
   elseif event == "PLAYER_ENTERING_WORLD" then
+    -- a loading screen ends an encounter whose end was missed; a reload in one keeps it
+    encounter = (Bool(IsEncounterInProgress) == true) and (encounter or 0) or nil
     inCombat = Bool(InCombatLockdown) == true
     if inCombat and not db.locked then ns.SetLocked(true, true) end
     ForgetAll()
