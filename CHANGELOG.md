@@ -1,3 +1,15 @@
+**Last Breath Forever 1.0.1**
+
+- New place for the seconds at the nameplates: over the left end of the game's own nameplates, just above the health bar, clear of the name, the level and your debuffs. New installs get it, and so does everyone who never changed the place at the nameplate; your own choice stays as it is.
+
+Fixed:
+- Solo: an enemy that is no longer being hit (your focus, a feared or crowd-controlled mob, a target you come back to) or that takes a burst of hits at once no longer shows a false "~1 s" in red.
+- Switching "Count enemies that are not your target" off and on (also `/lbf selftest`) no longer stops the seconds on the nameplates already in view.
+- After a new target or focus, the previous enemy's number no longer flashes for a moment on the new one.
+- An enemy that resets while its nameplate is out of view starts its seconds anew instead of showing a far too high number.
+- Target frame and nameplate show the same seconds also when their "Show from" differ.
+- A boss fight left through a loading screen no longer makes later enemies count as bosses.
+
 **Last Breath Forever 1.0.0**
 
 Ready for the raids (they open on 9 December):
