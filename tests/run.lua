@@ -361,11 +361,16 @@ test("after the fight everything is forgotten", function()
   for _, s in ipairs(ns.targetSlots) do assert(s.hits == 0 and s.hit == nil) end
 end)
 
+-- damage over time with a hit every second (as in the game: every loss of health comes with a hit)
+local function hitFor(seconds, rate)
+  for _ = 1, seconds do M.hp = M.hp - rate M.hit() M.tick(1, 0) end
+end
+
 test("'Show from': hidden while more than the limit is left", function()
   local ns = fresh({ db = { limit = 30 } })
   fight(5, 0.01)                                  -- 95 % after 5 s: about 100 s left
   assert(not shown(ns), "100 s left, limit 30 s")
-  M.tick(20, 0.04)                                -- 15 % left
+  hitFor(20, 0.04)                                -- 15 % left
   assert(shown(ns), "a few seconds left")
 end)
 
@@ -383,7 +388,7 @@ test("'Last seconds in red': white above the mark, red below", function()
   local ns = fresh({ db = { urgent = 5, limit = 0 } })
   fight(8, 0.05)                                  -- about 12 s left
   assert(white(ns), "white at 12 s")
-  M.tick(9, 0.05)                                 -- about 3 s left
+  hitFor(9, 0.05)                                 -- about 3 s left
   assert(red(ns), "red at 3 s")
   ns.db.urgent = 0
   M.tick(0.2, 0)
@@ -395,7 +400,7 @@ test("'Last seconds in red' goes up to 60 s (cooldowns kept for the end)", funct
   assert(ns.db.urgent == 60, "60 is a valid choice")
   fight(10, 0.006)                                -- 94 %: about 157 s left
   assert(white(ns), "white at 157 s")
-  M.tick(30, 0.02)                                -- 35 % after 40 s: about 20 s left
+  hitFor(30, 0.02)                                -- 35 % after 40 s: about 20 s left
   assert(red(ns), "red below 60 s")
 end)
 
@@ -801,6 +806,16 @@ test("while counting without a number: a dim icon, then the number", function()
   ns.db.icon = false ns.Apply()
   M.target.dead = true M.tick(0.2, 0)
   assert(not waiting(ns) and not shown(ns), "dead: nothing")
+end)
+
+test("target no longer hit for a while: the dim sign instead of the number, back with the next hit", function()
+  local ns = fresh({ db = { limit = 0 } })
+  fight(9, 0.05)
+  assert(shown(ns), "seconds while it is hit")
+  M.tick(11, 0)
+  assert(not shown(ns) and waiting(ns), "11 s without a hit: dim sign, no number")
+  M.hp = M.hp - 0.05 M.hit() M.tick(0.4, 0)
+  assert(shown(ns), "hit again: the number is back")
 end)
 
 test("group: the number waits for 10 s and 3 %, or 20 % lost", function()
