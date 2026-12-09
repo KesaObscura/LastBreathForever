@@ -373,7 +373,7 @@ test("probe log (test builds): hits and health changes of the target, timed, in 
   local log = ns.db.probeLog
   assert(log and log[1]:match("^F ") and log[2]:match("^W ") and log[3]:match("^H "), table.concat(log or {}, ","))
   SlashCmdList.LASTBREATHFOREVER("probe log")
-  assert(M.chat[#M.chat]:find("3 hits with a health change after them: min 0.200, median 0.200"), M.chat[#M.chat])
+  assert(M.chat[#M.chat - 1]:find("3 hits with a health change after them: min 0.200, median 0.200"), M.chat[#M.chat - 1])
   SlashCmdList.LASTBREATHFOREVER("probe clear")
   assert(ns.db.probeLog == nil)
 end)
