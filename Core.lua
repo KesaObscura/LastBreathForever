@@ -1578,6 +1578,38 @@ local function Probe(on)
       return fs
     end
     probe = { f = f, curve = curve, before = Line(40), at = Line(0), after = Line(-40), shots = 0 }
+    -- does a bar take the game's hidden number? (a status bar, and a texture's width)
+    local bar = CreateFrame("StatusBar", nil, f)
+    bar:SetSize(200, 14) bar:SetPoint("CENTER", f, "CENTER", 0, -75)
+    pcall(bar.SetStatusBarTexture, bar, "Interface\\TargetingFrame\\UI-StatusBar")
+    pcall(bar.SetStatusBarColor, bar, 0.6, 0.36, 1)
+    pcall(bar.SetMinMaxValues, bar, 0, 100)
+    local bg = bar:CreateTexture(nil, "BACKGROUND") bg:SetAllPoints(bar) bg:SetColorTexture(0, 0, 0, 0.5)
+    local strip = f:CreateTexture(nil, "ARTWORK")
+    strip:SetPoint("LEFT", bar, "LEFT", 0, -16) strip:SetHeight(6) strip:SetWidth(200)
+    strip:SetColorTexture(1, 0.65, 0.1, 1)
+    local barLabel = Line(-100)
+    probe.bar, probe.strip = bar, strip
+    probe.wCurve = NewCurve(false)
+    probe.wCurve:AddPoint(0, 0) probe.wCurve:AddPoint(1, 200)
+    local function note(key, ok, err)
+      db.probeBar = type(db.probeBar) == "table" and db.probeBar or {}
+      local r = db.probeBar
+      if ok then r[key .. "Ok"] = (r[key .. "Ok"] or 0) + 1
+      elseif not r[key .. "Err"] then r[key .. "Err"] = tostring(err) end
+      return ok
+    end
+    probe.Bar = function()
+      local ok, v = Percent("target", curve)
+      if not ok then return end
+      local okB, errB = pcall(bar.SetValue, bar, v)
+      okB = note("statusBar", okB, errB)
+      local okP, w = Percent("target", probe.wCurve)
+      local okW, errW = false, "no width"
+      if okP then okW, errW = pcall(strip.SetWidth, strip, w) end
+      okW = note("width", okW, errW)
+      barLabel:SetText(string.format("bar: %s, width: %s", okB and "ok" or "FAILED", okW and "ok" or "FAILED"))
+    end
     local function Set(fs, label)
       local ok, v = Percent("target", curve)
       if not ok then fs:SetText(label .. ": ?") return end
@@ -1589,7 +1621,7 @@ local function Probe(on)
     f:SetScript("OnUpdate", function(_, dt)
       if not wait then
         -- the share as the last frame saw it, until a hit freezes it
-        if UnitExists("target") then Set(probe.before, "before") end
+        if UnitExists("target") then Set(probe.before, "before") probe.Bar() end
       else
         wait = wait - dt
         if wait <= 0 then
@@ -1790,6 +1822,9 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
     Print("screenshots %s (every 10 s: bosses, 2+ nameplates with seconds; at most 60)", db.shots and "ON" or "off")
   elseif msg == "probe log" then
     ProbeStats()
+    local r = type(db.probeBar) == "table" and db.probeBar or {}
+    Print("probe bar: status bar ok %d%s; width ok %d%s", r.statusBarOk or 0,
+      r.statusBarErr and (", error: " .. r.statusBarErr) or "", r.widthOk or 0, r.widthErr and (", error: " .. r.widthErr) or "")
   elseif msg == "probe clear" then
     db.probeLog = nil
     Print("probe log cleared")

@@ -386,6 +386,7 @@ test("probe (test builds): target share before a hit, at the hit and 0.15 s late
   local up = p.f.scripts.OnUpdate
   up(p.f, 0.05)
   assert(M.reveal(p.before:GetText()):find("100.0"), "before: 100")
+  assert(ns.db.probeBar and ns.db.probeBar.statusBarOk == 1 and ns.db.probeBar.widthOk == 1, "bar probe noted")
   M.hp = 0.9 M.hit()
   assert(M.reveal(p.at:GetText()):find("90.0"), "at the hit: 90")
   assert(M.reveal(p.before:GetText()):find("100.0"), "before stays")
