@@ -362,6 +362,22 @@ test("after the fight everything is forgotten", function()
 end)
 
 -- damage over time with a hit every second (as in the game: every loss of health comes with a hit)
+test("probe log (test builds): hits and health changes of the target, timed, in fights only", function()
+  local ns = fresh()
+  M.fire("UNIT_HEALTH", "target")
+  assert(ns.db.probeLog == nil, "nothing out of combat")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 3 do
+    M.hit() M.tick(0.2, 0) M.fire("UNIT_HEALTH", "target") M.tick(0.8, 0)
+  end
+  local log = ns.db.probeLog
+  assert(log and log[1]:match("^F ") and log[2]:match("^W ") and log[3]:match("^H "), table.concat(log or {}, ","))
+  SlashCmdList.LASTBREATHFOREVER("probe log")
+  assert(M.chat[#M.chat]:find("3 hits with a health change after them: min 0.200, median 0.200"), M.chat[#M.chat])
+  SlashCmdList.LASTBREATHFOREVER("probe clear")
+  assert(ns.db.probeLog == nil)
+end)
+
 test("probe (test builds): target share before a hit, at the hit and 0.15 s later", function()
   local ns = fresh()
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
@@ -383,6 +399,59 @@ end)
 local function hitFor(seconds, rate)
   for _ = 1, seconds do M.hp = M.hp - rate M.hit() M.tick(1, 0) end
 end
+
+-- the execute line of the cell on screen ("to 20%: ~12 s"), or nil
+local function exe(ns)
+  local c = cell(ns)
+  if c and c.textE and M.visible(c.textE) then return M.reveal(c.textE:GetText()) end
+end
+test("execute line: warriors see the time to 20 % by class; hidden below it", function()
+  local ns = fresh({ setup = function(m) m.playerClass = "WARRIOR" end })
+  fight(20, 0.02)                                 -- 60 % after 20 s: 20 s to 20 %, 30 s to death
+  local e = exe(ns)
+  assert(e and e:find("^to 20%%: ~"), "line: " .. tostring(e))
+  near(tonumber(e:match("~(%d+)")), 20, 3, "seconds to 20 %")
+  near(seconds(ns), 30, 3, "seconds to death")
+  hitFor(23, 0.02)                                -- 14 %: below the share
+  assert(shown(ns) and not exe(ns), "gone below the share")
+end)
+
+test("execute line: off by class for others; a chosen share for everyone", function()
+  local ns = fresh()
+  fight(20, 0.02)
+  assert(shown(ns) and not exe(ns), "priest: off by class")
+  ns.db.execute = 30
+  hitFor(1, 0.02)
+  local e = exe(ns)
+  assert(e and e:find("^to 30%%: ~"), "chosen 30 %: " .. tostring(e))
+  near(tonumber(e:match("~(%d+)")), 14, 3, "seconds to 30 %")
+  ns.db.execute = 0
+  hitFor(1, 0.02)
+  assert(not exe(ns), "off")
+end)
+
+test("execute line: an enemy already hurt and fighting is counted from its own band", function()
+  local ns = fresh({ db = { execute = 20 } })
+  M.target.fighting, M.hp = true, 0.7
+  M.fire("PLAYER_TARGET_CHANGED")
+  fight(20, 0.01)                                 -- 50 % after 20 s: 30 s to 20 %, 50 s to death
+  local e = exe(ns)
+  assert(e, "line shown")
+  near(tonumber(e:match("~(%d+)")), 30, 4, "seconds to 20 %")
+  near(seconds(ns), 50, 5, "seconds to death")
+end)
+
+test("execute line: an enemy first hit below the share gets none", function()
+  local ns = fresh({ db = { execute = 30 } })
+  M.hp = 0.25
+  fight(10, 0.01)
+  assert(not exe(ns), "first hit at 25 %, share 30 %")
+end)
+
+test("execute setting: a stray value goes back to 'by class'", function()
+  local ns = fresh({ db = { execute = 42 } })
+  assert(ns.db.execute == -1)
+end)
 
 test("'Show from': hidden while more than the limit is left", function()
   local ns = fresh({ db = { limit = 30 } })
@@ -509,7 +578,7 @@ test("settings: every control has a tooltip, also the greyed-out ones", function
   ns.ToggleOptions()
   local win = ns.optionsWindow
   assert(win and win:IsShown())
-  assert(#win.controls == 58, "controls: " .. #win.controls)
+  assert(#win.controls == 61, "controls: " .. #win.controls)
   local py = win.widgets.plateY
   py.plus.scripts.OnClick(py.plus)
   assert(ns.db.plateY == 26, "height: steps of 2")

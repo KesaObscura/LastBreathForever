@@ -43,6 +43,9 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
   numbers for the last seconds.
 - **Last seconds in red**: from 5 s up to a minute before the end (10 s by default), for the
   cooldowns, trinkets and potions you keep for the finish.
+- **Time to execute**: a small line under the seconds of your target and your focus,
+  "to 20%: ~12 s": how long until the enemy is down to 20 % of its health (Execute, Hammer of
+  Wrath) or to another share you choose (10 to 35 %). On for warriors and paladins by default.
 - **Focus frame** (optional): a second frame with the seconds of your focus, with the target
   frame's settings or its own. **Healers**: put the boss in your focus, and its seconds stay on
   screen while an ally is your target.

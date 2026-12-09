@@ -111,6 +111,8 @@ M.group = 0
 function GetNumGroupMembers() return M.group end
 function UnitClassification(u) local m = mob(u) return m and m.class or "normal" end
 function UnitLevel(u) local m = mob(u) return m and m.level or 1 end
+M.playerClass = "PRIEST"
+function UnitClass(u) if u == "player" then return "Class", M.playerClass end end
 function UnitIsUnit(a, b)
   local x, y = mob(a), mob(b)
   local r = x ~= nil and x == y

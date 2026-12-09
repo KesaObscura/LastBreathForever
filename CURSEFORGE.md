@@ -19,6 +19,7 @@ Last Breath Forever is a time to die addon for WoW Forever: a small frame next t
 ![Seconds above every enemy of a dungeon pull](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/every-enemy-of-the-pull.png)
 
 - **Yellow, then red**: the seconds turn yellow from about 20 s left, then bigger and red in the last seconds (from 5 s up to a minute before the end, 10 s by default), for the cooldowns, trinkets and potions you keep for the finish.
+- **Time to execute**: a small line under the seconds of your target and your focus, **"to 20%: ~12 s"**: how long until the enemy is down to 20 % of its health, for Execute or Hammer of Wrath, or to another share you choose (10 to 35 %). On for warriors and paladins by default, one click for every other class.
 - **Longer fights read easily:** "~2:30" above 90 s, "~12 min" above 10 minutes.
 
 ![White, then yellow, then big and red in the last seconds](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/white-yellow-red-last-seconds.png)
@@ -38,6 +39,7 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left (5 minutes by default), or always.
 - **Last seconds in red**: off, 5, 10, 15, 20, 30 or 45 s, or 1 min.
 - **Yellow before the red** (all frames): off, 15, 20, 30 or 45 s, or 1 min.
+- **Time to execute** (target and focus): by class (20 % for warriors and paladins), off, or 10, 15, 20, 25, 30 or 35 %.
 - **Only elites and bosses**, **size**, **icon**, the **"~"** before the seconds (on by default: the seconds are an estimate).
 - **Nameplates:** count enemies that are not your target, seconds at every nameplate, their own size and rules (from 30 s, 1 min or 1:30), above, right or left of the nameplate, moved up, down, left or right to fit your nameplate addon.
 - **Language**: your game's language or any of the 9; the window opens where you left it.
@@ -76,7 +78,7 @@ It is made for every fight in WoW Forever, raids included. Tell us how the secon
 
 ### Which addon helps me time Execute or a finisher in WoW Forever?
 
-Last Breath Forever shows about how many seconds the target has left and turns them yellow, then big and red, in the last seconds: keep Execute, Hammer of Wrath, a trinket or a potion for the finish.
+Last Breath Forever: a small line under the seconds of your target shows how long until it is down to 20 % ("to 20%: ~12 s"), the share for Execute and Hammer of Wrath; on for warriors and paladins, and any class can switch it on with its own share. The seconds to death turn yellow, then big and red, at the end: keep the trinket or the potion for the finish.
 
 ### Is it exact?
 

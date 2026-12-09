@@ -1,3 +1,7 @@
+**Last Breath Forever 1.1.0**
+
+- Time to execute: a small line under the seconds of your target and your focus, "to 20%: ~12 s", says how long until the enemy is down to 20 % of its health, for Execute and Hammer of Wrath. On for warriors and paladins; every class can choose off or a share from 10 to 35 % in the settings ("Time to execute"). It shows together with the seconds and goes once the enemy is below the share.
+
 **Last Breath Forever 1.0.2**
 
 - Your target or focus that nobody has hit for 10 seconds (crowd control, kiting, everyone on another mob) shows the dim "counting" icon instead of a number, so no red seconds on a mob that is not dying. The number comes back with the next hit.

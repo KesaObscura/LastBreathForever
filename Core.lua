@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "1.0.2"
+ns.VERSION = "1.1.0"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -35,6 +35,7 @@ ns.PLATE_AT = { "TOP", "RIGHT", "LEFT" } -- above, right or left of the nameplat
 ns.PLATE_Y, ns.PLATE_X = 60, 100 -- the offsets go from minus to plus this
 ns.PLATE_LIMITS = { 30, 60, 90 } -- above nameplates: seconds only, up to 1:30
 ns.URGENTS = { 0, 5, 10, 15, 20, 30, 45, 60 } -- "Last seconds in red": 0 = off
+ns.EXECUTES = { -1, 0, 10, 15, 20, 25, 30, 35 } -- "Time to execute", one value for target and focus
 ns.WARNS = { 0, 15, 20, 30, 45, 60 } -- "Yellow before the red", one value for all frames: 0 = off
 -- longer times read as minutes: "~2:30" (to 10 s) from LONG s up, "~12 min" from MINUTES s up
 local LONG, MINUTES = 90, 600
@@ -55,6 +56,8 @@ local DEFAULTS = {
   allPlates = true, -- seconds above every enemy's nameplate
   plateSame = false, -- the nameplates use the target frame's settings (own ones by default)
   warn = 20,       -- seconds: yellow from here down until the red (all frames; 0 = off)
+  execute = -1,    -- percent: a line "to 20 %: ~12 s" under the target and focus seconds
+                   -- (-1 = by class: 20 for warriors and paladins, off for the others; 0 = off)
   plateAt = "LEFT", -- where the seconds stand at the nameplate: from its left edge (with the offsets
                     -- below: over the left end of the game's own nameplates), right of it or above it
   plateY = 24,     -- moved up (+) or down (-) from there (pixels)
@@ -158,6 +161,7 @@ local function InitDB()
   if type(db.plateX) ~= "number" or math.abs(db.plateX) > ns.PLATE_X then db.plateX = DEFAULTS.plateX end
   if not InList(ns.PLATE_AT, db.plateAt) then db.plateAt = DEFAULTS.plateAt end
   if not InList(ns.WARNS, db.warn) then db.warn = DEFAULTS.warn end
+  if not InList(ns.EXECUTES, db.execute) then db.execute = DEFAULTS.execute end
   look(db.p, ns.PLATE_LIMITS)
   db.onPlate = nil -- an option of a test build
   local known = db.language == "auto"
@@ -203,6 +207,7 @@ ns.BANDS = BANDS
 -- what the game is asked
 ------------------------------------------------------------------------
 local ttdCurve, limitCurve, urgentCurve, normalCurve, waitCurve, warnCurve
+local exeCurve, exeGate -- the seconds to the execute share, and yes above that share
 local formCurve, minCurve, tenCurve -- which of the three texts, and the minutes and tens of "~2:30"
 local bandCurves = {} -- [k]: yes while the health is inside band k
 local ON, OFF -- the two colours of the yes / no curves, made once
@@ -220,11 +225,13 @@ local function InitCurves()
   ttdCurve = NewCurve(false)
   limitCurve, urgentCurve, normalCurve, waitCurve = NewCurve(true), NewCurve(true), NewCurve(true), NewCurve(true)
   warnCurve = NewCurve(true)
+  exeCurve, exeGate = NewCurve(false), NewCurve(true)
   formCurve = NewCurve(true)
   minCurve, tenCurve = NewCurve(false), NewCurve(false)
   if minCurve then pcall(minCurve.SetType, minCurve, Enum.LuaCurveType.Step) end
   if tenCurve then pcall(tenCurve.SetType, tenCurve, Enum.LuaCurveType.Step) end
   if not (ttdCurve and limitCurve and urgentCurve and normalCurve and waitCurve and warnCurve and formCurve
+      and exeCurve and exeGate
       and minCurve and tenCurve and CreateColor) then return false end
   ON, OFF = CreateColor(1, 1, 1, 1), CreateColor(1, 1, 1, 0)
   for k, b in ipairs(BANDS) do
@@ -641,6 +648,23 @@ local function Fmt(fmt, cfg)
 end
 ns.Fmt = Fmt
 
+-- "Time to execute": the share (0-1) for target and focus; by class: warriors (Execute) and
+-- paladins (Hammer of Wrath) at 20 %
+local function ExecutePercent(e)
+  if e == -1 then
+    local ok, _, class = pcall(UnitClass, "player")
+    if not ok or IsSecret(class) then return 0 end
+    return (class == "WARRIOR" or class == "PALADIN") and 20 or 0
+  end
+  return e or 0
+end
+ns.ExecutePercent = ExecutePercent
+-- "to 20 %: ~12 s" as a format for the seconds
+local function ExeFmt(pct, cfg)
+  local head = string.format(L.fmtExe, pct):gsub("%%", "%%%%")
+  return head .. Fmt(L.fmtSec, cfg)
+end
+
 local function Place(v)
   local hud = v.hud
   local scale = Cfg(v).scale
@@ -807,6 +831,15 @@ local function BuildView(unit, pointKey, defaultY, label, plateView)
     BigFont(c.textW)
     c.textW:SetTextColor(1, 0.65, 0.1)
     c.textW:SetAlpha(0)
+    if not plateView then
+      -- under the seconds: how long until the enemy is down to the execute share
+      c.exe = CreateFrame("Frame", nil, c.num)
+      c.exe:SetAllPoints(hud)
+      c.exe:SetAlpha(0)
+      c.textE = c.exe:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      c.textE:SetPoint("TOPLEFT", hud, "BOTTOMLEFT", 3, -1)
+      c.textE:SetTextColor(1, 0.82, 0.55)
+    end
     if unit == "focus" then
       -- a small word over the seconds tells the second frame from the first
       c.tag = c.num:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -1147,6 +1180,35 @@ local function ShowBand(t, k, T, cfg, long, plate)
     Band(normalCurve, yellow, false)
     if not Op("textN", unit, normalCurve) then return false end
   elseif not Alpha("textN", 1) then
+    return false
+  end
+  if plate then return true end
+  -- target and focus: the seconds until the enemy is down to the execute share (hidden below it,
+  -- and for an enemy first hit at or below it)
+  local pct = ExecutePercent(db.execute)
+  local share = pct / 100
+  if share > 0 and share < start - 0.001 then
+    exeCurve:ClearPoints()
+    exeCurve:AddPoint(0, 0)
+    exeCurve:AddPoint(share, 0)
+    local last = share
+    for i = 1, #SECONDS do
+      local x = SECONDS[i] + shift
+      if x > 0 then
+        local h = (T * share + x * start) / (T + x)
+        if h >= 1 then break end
+        if h > last + 1e-6 then exeCurve:AddPoint(h, SECONDS[i]) last = h end
+      end
+    end
+    exeCurve:AddPoint(1, CAP)
+    local ok, s = Percent(unit, exeCurve)
+    if not ok then return false end
+    local okE, txt = pcall(string.format, ExeFmt(pct, cfg), s)
+    if not okE then return false end
+    Text("textE", txt)
+    Band(exeGate, share, false)
+    if not Op("exe", unit, exeGate) then return false end
+  elseif not Alpha("exe", 0) then
     return false
   end
   return true
@@ -1552,6 +1614,64 @@ local function Probe(on)
   ns.probe = probe
 end
 
+-- test builds only: in every fight, the times of the hits on the target and of its health
+-- changes go into the saved file (db.probeLog), to see which comes first and how far apart
+local function ProbeLog()
+  local f = CreateFrame("Frame")
+  local function add(kind)
+    if not inCombat then return end
+    local log = db.probeLog
+    if type(log) ~= "table" then log = {} db.probeLog = log end
+    if #log >= 4000 then return end
+    log[#log + 1] = string.format("%s %.3f", kind, GetTime())
+  end
+  f:SetScript("OnEvent", function(_, event, u, action)
+    if event == "PLAYER_TARGET_CHANGED" then add("T")
+    elseif event == "PLAYER_REGEN_DISABLED" then add("F")
+    elseif u ~= "target" then return
+    elseif event == "UNIT_COMBAT" then
+      if not IsSecret(action) and action == "WOUND" then add("W") end
+    else
+      add(event == "UNIT_HEALTH" and "H" or "Q")
+    end
+  end)
+  for _, e in ipairs({ "UNIT_COMBAT", "UNIT_HEALTH", "UNIT_HEALTH_FREQUENT" }) do
+    if not pcall(f.RegisterUnitEvent, f, e, "target") then pcall(f.RegisterEvent, f, e) end
+  end
+  pcall(f.RegisterEvent, f, "PLAYER_TARGET_CHANGED")
+  pcall(f.RegisterEvent, f, "PLAYER_REGEN_DISABLED")
+end
+-- from the log: for each hit, how long until the next health change (and changes just before it)
+local function ProbeStats()
+  local log = type(db.probeLog) == "table" and db.probeLog or {}
+  local ev = {}
+  for _, l in ipairs(log) do
+    local k, t = l:match("^(%a) ([%d%.]+)$")
+    if k then ev[#ev + 1] = { k, tonumber(t) } end
+  end
+  local d, before, none = {}, 0, 0
+  for i, e in ipairs(ev) do
+    if e[1] == "W" then
+      local found
+      for j = i + 1, #ev do
+        local x = ev[j]
+        if x[1] == "T" or x[2] - e[2] > 1 then break end
+        if x[1] == "H" or x[1] == "Q" then found = x[2] - e[2] break end
+      end
+      if found then d[#d + 1] = found else none = none + 1 end
+      for j = i - 1, 1, -1 do
+        local x = ev[j]
+        if x[1] == "W" or x[1] == "T" or e[2] - x[2] > 0.05 then break end
+        if x[1] == "H" or x[1] == "Q" then before = before + 1 break end
+      end
+    end
+  end
+  table.sort(d)
+  if #d == 0 then Print("probe log: %d lines, no hit with a health change after it", #log) return end
+  Print("probe log: %d lines; %d hits with a health change after them: min %.3f, median %.3f, max %.3f s; %d hits without one; %d hits with a change up to 0.05 s before",
+    #log, #d, d[1], d[math.floor((#d + 1) / 2)], d[#d], none, before)
+end
+
 -- hits: one listener per followed unit, so each track counts the hits on its own unit
 local function Listen(unit, onHit)
   local f = CreateFrame("Frame")
@@ -1571,6 +1691,7 @@ local function OnEvent(_, event, a1)
       Print("%s", L.msgWelcome)
     end
     BuildAll()
+    ProbeLog() -- test builds only
     ready = InitCurves()
     if not ready then Broken() end
     ns.Apply()
@@ -1667,6 +1788,11 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
     db.shots = not db.shots or nil
     ns.shotCount = 0
     Print("screenshots %s (every 10 s: bosses, 2+ nameplates with seconds; at most 60)", db.shots and "ON" or "off")
+  elseif msg == "probe log" then
+    ProbeStats()
+  elseif msg == "probe clear" then
+    db.probeLog = nil
+    Print("probe log cleared")
   elseif msg == "probe" then
     -- test builds only, not in the help, not saved
     Probe(not probe)

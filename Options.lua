@@ -111,7 +111,7 @@ local function Stepper(parent, text, tip, get, set, o, enabledIf)
   s.minus = ArrowButton(parent, -1)
   s.minus:SetPoint("LEFT", s.label, "LEFT", VALUE_X, 0)
   s.field = CreateFrame("Frame", nil, parent)
-  s.field:SetSize(72, 20) -- room for "Izquierda", "Au-dessus"
+  s.field:SetSize(o.width or 72, 20) -- room for "Izquierda", "Au-dessus"
   s.field:SetPoint("LEFT", s.minus, "RIGHT", 4, 0)
   Skin.Field(s.field)
   s.value = Label(s.field, "", "GameFontHighlight")
@@ -480,6 +480,18 @@ Build = function()
   warn.label:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
   control(warn.minus, warn.plus, warn.tipArea)
   y = y - ROW
+  -- target and focus: the time until the enemy is down to the execute share
+  local function Pct(v) return v == 0 and L.optOff or (v .. " %") end
+  local execute = Stepper(win, L.optExe, L.tipExe,
+    function() return db.execute end,
+    function(v) db.execute = v end,
+    { fmt = function(v)
+        if v == -1 then return string.format(L.optExeClass, Pct(ns.ExecutePercent(-1))) end
+        return Pct(v)
+      end, next = InList(ns.EXECUTES), width = 100 })
+  execute.label:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
+  control(execute.minus, execute.plus, execute.tipArea)
+  y = y - ROW
 
   -- what the seconds are, across both columns
   y = y - 4
@@ -539,7 +551,7 @@ Build = function()
   control(lang, langTip, lock, reset)
   win:SetHeight(-(y - 22 - 16))
   win.widgets = { show = show, sameAs = sameAs, lang = lang, lock = lock, reset = reset,
-    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn,
+    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute,
     leftRows = leftRows, rightRows = rightRows }
   ns.optionsWindow = win
 end

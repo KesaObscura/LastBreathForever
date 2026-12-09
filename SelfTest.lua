@@ -7,7 +7,7 @@ do
   local STEP = 0.5 -- seconds per step: a full update of the seconds and a few frames
   -- what a step may change (unlocking the frames is left out: it moves things under the mouse)
   local KEYS = { "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
-    "allPlates", "plateSame", "warn", "plateAt", "plateY", "plateX", "language" }
+    "allPlates", "plateSame", "warn", "execute", "plateAt", "plateY", "plateX", "language" }
   -- settings no step changes, on purpose
   local SKIP = { locked = true, platePlace2 = true }
   ns.SELFTEST_KEYS, ns.SELFTEST_SKIP = KEYS, SKIP
@@ -68,6 +68,12 @@ do
     end
     -- yellow at or under the red: only white and red
     add("warn under the red", function(db) db.urgent, db.warn = 30, 15 end)
+    for _, v in ipairs(ns.EXECUTES) do
+      add("execute=" .. v, function(db) db.focus, db.execute = true, v end)
+    end
+    -- the execute line with the long "~2:30" times, without the "~", and on its own focus look
+    add("execute=35 limit=always tilde off", function(db) db.execute, db.limit, db.tilde = 35, 0, false end)
+    add("execute=20 own focus", function(db) db.focus, db.focusSame, db.execute, db.f.scale = true, false, 20, 2 end)
     local function plates(db) db.plates, db.allPlates = true, true end
     for _, at in ipairs(ns.PLATE_AT) do
       add("plateAt=" .. at, function(db) plates(db) db.plateAt = at end)
