@@ -1,3 +1,7 @@
+**Last Breath Forever 1.0.2**
+
+- Your target or focus that nobody has hit for 10 seconds (crowd control, kiting, everyone on another mob) shows the dim "counting" icon instead of a number, so no red seconds on a mob that is not dying. The number comes back with the next hit.
+
 **Last Breath Forever 1.0.1**
 
 - New place for the seconds at the nameplates: over the left end of the game's own nameplates, just above the health bar, clear of the name, the level and your debuffs. New installs get it, and so does everyone who never changed the place at the nameplate; your own choice stays as it is.

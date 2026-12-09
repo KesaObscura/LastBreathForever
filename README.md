@@ -11,7 +11,7 @@ die (TTD)** for your target, your focus and every enemy on its nameplate. See **
 seconds your target has left** ("~12 s", longer times as "~2:30" or "~12 min"), live in combat:
 finish the long cast, switch targets, see which mob of a pull dies first, or save the potion and
 the cooldown for the last seconds. Solo, in a group, in dungeons, on bosses and in raids. Part of the
-Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaForever).
+Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever).
 
 ![Time to die on every nameplate: which mob of a pull dies first](docs/images/time-to-die-on-nameplates.png)
 
@@ -73,6 +73,11 @@ Forever series with [Full Mana Forever](https://github.com/KesaObscura/FullManaF
 ## Install
 
 With the [CurseForge](https://www.curseforge.com/wow/addons/last-breath-forever) app, or unzip into `World of Warcraft/_forever_/Interface/AddOns/` (folder `LastBreathForever`).
+
+## More Forever addons
+
+- [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever): never waste a mana potion in WoW Forever: the right potion, rune, mana gem or mana spell lights up when it fits your missing mana.
+- [VertiCrop](https://www.curseforge.com/wow/addons/verticrop): 9:16 crop frame with YouTube Shorts, TikTok and Instagram Reels safe zones in WoW Retail, every Classic and WoW Forever: lay out your UI for vertical video before you record.
 
 ## Bug reports and ideas
 

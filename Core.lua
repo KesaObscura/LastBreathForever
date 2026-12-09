@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "1.0.1"
+ns.VERSION = "1.0.2"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -25,6 +25,7 @@ local GROUP_TIME, LOST_GROUP, LOST_EARLY = 10, 0.03, 0.20 -- bosses
 local LOST_TRASH, LOST_TRASH_HURT = 0.08, 0.10            -- other enemies in a group
 local MIN_HITS_PLATE = 5   -- nameplates that are neither target nor focus: hits come in bursts
 local IDLE_PLATE = 4       -- such a nameplate shows nothing when its last hit is older than this
+local IDLE_VIEW = 10       -- target / focus: no hit for this long -> the dim sign instead of the number
 local EVADE = 3            -- a unit out of combat with no hit for this long starts anew
 local CAP = 3600           -- the longest estimate (seconds)
 local SLOTS = 8            -- targets remembered during one fight
@@ -1193,7 +1194,10 @@ local function Prepare(j)
   if not Counting(t, cfg) then HideJob(j) return false end
   -- enemies that are neither target nor focus wait for a few more hits
   local own = j.plate and t ~= chosen.target and t ~= chosen.focus
-  if not Ready(t, own) then
+  -- no one has hit it for a while (crowd control, kiting, everyone on another mob): no number
+  -- that pretends to know when it dies, the dim sign until it is hit again
+  local idle = t.lastHit and GetTime() - t.lastHit > IDLE_VIEW
+  if idle or not Ready(t, own) then
     if j.plate then HideJob(j) return false end
     -- a few hits or seconds still missing: only the "counting" sign
     for i = 1, j.n do
