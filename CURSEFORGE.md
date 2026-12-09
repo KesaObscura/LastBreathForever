@@ -72,7 +72,7 @@ Switch on the enemy nameplates: Last Breath Forever shows the seconds at every e
 
 ### Does it work in raids?
 
-It is made for every fight in WoW Forever, raids included; raids open on 9 December, so tell us how your first raid goes.
+It is made for every fight in WoW Forever, raids included. Tell us how the seconds did on your raid bosses: write in the comments and add the lines of `/lbf check`.
 
 ### Which addon helps me time Execute or a finisher in WoW Forever?
 
