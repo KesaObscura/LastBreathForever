@@ -112,7 +112,7 @@ No libraries, nothing else.
 - **In the live game**, priest level 24-39: solo in the open world and in groups of two to five in Wailing Caverns, the Stockade, Razorfen Kraul, Gnomeregan and the Scarlet Monastery, on more than twenty dungeon bosses, with the boss as target and as focus, in English and Russian.
 - **Hundreds of fights** with the seconds on the nameplates, up to eight at once, without an error; `/lbf selftest` clean in and out of combat.
 - Accuracy checked against the real kill time on dozens of boss fights and many solo fights.
-- **Raids:** they open on 9 December, so nobody could test them yet. Playing one? Tell us how it went in the comments (the lines of `/lbf check` help a lot).
+- **Raids:** open since 9 December. Playing one? Tell us how it went in the comments (the lines of `/lbf check` help a lot).
 
 ## More Forever addons
 
