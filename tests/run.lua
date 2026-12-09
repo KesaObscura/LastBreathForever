@@ -362,6 +362,24 @@ test("after the fight everything is forgotten", function()
 end)
 
 -- damage over time with a hit every second (as in the game: every loss of health comes with a hit)
+test("probe (test builds): target share before a hit, at the hit and 0.15 s later", function()
+  local ns = fresh()
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  SlashCmdList.LASTBREATHFOREVER("probe")
+  local p = assert(ns.probe, "probe on")
+  local up = p.f.scripts.OnUpdate
+  up(p.f, 0.05)
+  assert(M.reveal(p.before:GetText()):find("100.0"), "before: 100")
+  M.hp = 0.9 M.hit()
+  assert(M.reveal(p.at:GetText()):find("90.0"), "at the hit: 90")
+  assert(M.reveal(p.before:GetText()):find("100.0"), "before stays")
+  up(p.f, 0.1) assert(not p.after:GetText(), "not yet")
+  up(p.f, 0.1) assert(M.reveal(p.after:GetText()):find("90.0"), "0.15 s later")
+  assert(M.shots == 1, "one screenshot")
+  SlashCmdList.LASTBREATHFOREVER("probe")
+  assert(not ns.probe and not M.visible(p.f), "probe off")
+end)
+
 local function hitFor(seconds, rate)
   for _ = 1, seconds do M.hp = M.hp - rate M.hit() M.tick(1, 0) end
 end

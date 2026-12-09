@@ -1499,6 +1499,59 @@ ev:SetScript("OnUpdate", function(_, elapsed)
   end
 end)
 
+-- test builds only (/lbf probe, not saved): the target's health share before a hit, at the hit
+-- event and 0.15 s later, to see whether the game updates the health before or after the event
+local probe
+local function Probe(on)
+  if not on then if probe then probe.f:Hide() end probe, ns.probe = nil, nil return end
+  if not probe then
+    local curve = NewCurve(false)
+    if not curve then Print("probe: no curves") return end
+    curve:AddPoint(0, 0) curve:AddPoint(1, 100)
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetSize(1, 1) f:SetPoint("CENTER", UIParent, "CENTER", 0, 220)
+    local function Line(y)
+      local fs = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLargeOutline")
+      fs:SetPoint("CENTER", f, "CENTER", 0, y)
+      return fs
+    end
+    probe = { f = f, curve = curve, before = Line(40), at = Line(0), after = Line(-40), shots = 0 }
+    local function Set(fs, label)
+      local ok, v = Percent("target", curve)
+      if not ok then fs:SetText(label .. ": ?") return end
+      local okF, text = pcall(string.format, label .. ": %.1f %%", v)
+      fs:SetText(okF and text or (label .. ": ?"))
+    end
+    probe.Set = Set
+    local wait
+    f:SetScript("OnUpdate", function(_, dt)
+      if not wait then
+        -- the share as the last frame saw it, until a hit freezes it
+        if UnitExists("target") then Set(probe.before, "before") end
+      else
+        wait = wait - dt
+        if wait <= 0 then
+          wait = nil
+          Set(probe.after, "0.15 s later")
+          if probe.shots < 20 and type(Screenshot) == "function" then
+            probe.shots = probe.shots + 1
+            pcall(Screenshot)
+          end
+        end
+      end
+    end)
+    local ev = CreateFrame("Frame")
+    ev:SetScript("OnEvent", function(_, _, u, action)
+      if not probe or u ~= "target" or IsSecret(action) or action ~= "WOUND" then return end
+      Set(probe.at, "at the hit")
+      wait = 0.15
+    end)
+    if not pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "target") then pcall(ev.RegisterEvent, ev, "UNIT_COMBAT") end
+  end
+  probe.f:Show()
+  ns.probe = probe
+end
+
 -- hits: one listener per followed unit, so each track counts the hits on its own unit
 local function Listen(unit, onHit)
   local f = CreateFrame("Frame")
@@ -1614,6 +1667,10 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
     db.shots = not db.shots or nil
     ns.shotCount = 0
     Print("screenshots %s (every 10 s: bosses, 2+ nameplates with seconds; at most 60)", db.shots and "ON" or "off")
+  elseif msg == "probe" then
+    -- test builds only, not in the help, not saved
+    Probe(not probe)
+    Print("probe %s (target health: before a hit, at the hit, 0.15 s later; a screenshot each, at most 20)", probe and "ON" or "off")
   elseif msg == "selftest" or msg == "selftest stop" then
     if ns.SelfTest then ns.SelfTest(msg == "selftest stop") end
   elseif msg == "check" then
