@@ -77,7 +77,7 @@ With the [CurseForge](https://www.curseforge.com/wow/addons/last-breath-forever)
 ## More Forever addons
 
 - [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever): never waste a mana potion in WoW Forever: the right potion, rune, mana gem or mana spell lights up when it fits your missing mana.
-- [VertiCrop](https://www.curseforge.com/wow/addons/verticrop): 9:16 crop frame with YouTube Shorts, TikTok and Instagram Reels safe zones in WoW, also on WoW Forever: lay out your UI for vertical video before you record.
+- [VertiCrop](https://www.curseforge.com/wow/addons/verticrop): 9:16 crop frame with YouTube Shorts, TikTok and Instagram Reels safe zones in WoW Retail, every Classic and WoW Forever: lay out your UI for vertical video before you record.
 
 ## Bug reports and ideas
 
