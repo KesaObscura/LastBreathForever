@@ -604,7 +604,8 @@ Build = function()
     if not (set and pcall(set, t, 1, 1)) then -- at least one pixel
       if vertical then t:SetWidth(1) else t:SetHeight(1) end
     end
-    if t.SetSnapToPixelGrid then pcall(t.SetSnapToPixelGrid, t, true) end
+    -- upright lines are drawn where they stand: snapped to the pixel grid they vanished at some window places
+    if t.SetSnapToPixelGrid then pcall(t.SetSnapToPixelGrid, t, not vertical) end
     if t.SetTexelSnappingBias then pcall(t.SetTexelSnappingBias, t, 0) end
   end
   Thin(nline)
