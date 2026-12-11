@@ -583,7 +583,7 @@ test("settings: every control has a tooltip, also the greyed-out ones", function
   ns.ToggleOptions()
   local win = ns.optionsWindow
   assert(win and win:IsShown())
-  assert(#win.controls == 77, "controls: " .. #win.controls)
+  assert(#win.controls == 86, "controls: " .. #win.controls)
   local py = win.widgets.plateY
   py.plus.scripts.OnClick(py.plus)
   assert(ns.db.plateY == 26, "height: steps of 2")
@@ -1523,7 +1523,7 @@ test("/lbf selftest: every setting in turn, no errors, the player's settings com
   local b = selfTestFight(ns)
   SlashCmdList.LASTBREATHFOREVER("selftest")
   assert(ns.db.selftestBackup, "kept aside")
-  for _ = 1, 80 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
+  for _ = 1, 110 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
   local done = chatHas("self-test done")
   assert(done and done:find("No errors", 1, true) and done:find("in combat", 1, true), tostring(done))
   local n = tonumber(done:match("(%d+) of %d+ settings"))
@@ -1541,7 +1541,7 @@ test("/lbf selftest: an error is found and named after the setting it came from"
   local apply = ns.Apply
   ns.Apply = function(...) if ns.db.p.scale == 3 then error("bang") end return apply(...) end
   SlashCmdList.LASTBREATHFOREVER("selftest")
-  for _ = 1, 80 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
+  for _ = 1, 110 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
   UnitHealthPercent, ns.Apply = real, apply
   assert(chatHas("self-test done"))
   -- the game refusing an answer is named too (here: the seconds of the target with "10 min")
@@ -1613,7 +1613,10 @@ test("/lbf selftest covers every setting: a new setting needs its steps (or a re
   end
   for _, k in ipairs(ns.SELFTEST_KEYS) do assert(changed[k], "no step changes '" .. k .. "'") end
   for _, g in ipairs({ "f.", "p." }) do
-    for _, k in ipairs(ns.LOOK) do assert(changed[g .. k], "no step changes " .. g .. k) end
+    for _, k in ipairs(ns.LOOK) do
+      -- the nameplates have no execute line
+      assert(changed[g .. k] or g .. k == "p.execute", "no step changes " .. g .. k)
+    end
   end
 end)
 
@@ -1623,12 +1626,12 @@ test("/lbf selftest: a second start changes nothing; unlocking ends it; its step
   for _, st in ipairs(ns.SelfTestSteps()) do
     names[st.name] = true
     local d = { target = false, f = {}, p = {} }
-    if st.name:find("^target%.") or st.name:find("^execute=%-?%d+$") or st.name:find("^all frames") then
+    if st.name:find("^target%.") or st.name:find("^target%.execute=%-?%d+$") or st.name:find("^all frames") then
       st.fn(d)
       assert(d.target == true, st.name .. " leaves the target's seconds off")
     end
   end
-  for _, v in ipairs(ns.EXECUTES) do assert(names["execute=" .. v], "no step execute=" .. v) end
+  for _, v in ipairs(ns.EXECUTES) do assert(names["target.execute=" .. v] and names["focus.execute=" .. v], "no step execute=" .. v) end
   SlashCmdList.LASTBREATHFOREVER("selftest")
   M.tick(2, 0)
   SlashCmdList.LASTBREATHFOREVER("selftest")
@@ -1685,6 +1688,47 @@ test("1.1.0, focus and classes: execute line on the focus; paladins by class, ma
   assert(ns.ExecutePercent(-1) == 20, "paladin")
   ns = fresh({ setup = function(m) m.playerClass = "MAGE" end })
   assert(ns.ExecutePercent(-1) == 0, "mage")
+end)
+
+test("1.1.0, yellow and execute per frame: old one-for-all values carry over; the focus has its own line", function()
+  -- settings of 1.0.x: one yellow and one execute value, frames with their own tables
+  local ns = fresh({ db = { warn = 45, execute = 30, f = { scale = 2 }, p = { scale = 0.8 } } })
+  assert(ns.db.f.warn == 45 and ns.db.p.warn == 45, "yellow carried over")
+  assert(ns.db.f.execute == 30, "execute carried over")
+  ns = fresh({ db = { f = { warn = 7, execute = 42 } } })
+  assert(ns.db.f.warn == ns.DEFAULTS.warn and ns.db.f.execute == -1, "stray values go back")
+  -- the focus on its own settings: its own share, the target's off
+  ns = fresh({ db = { focus = true, focusSame = false, execute = 0 } })
+  ns.db.f.execute, ns.db.f.limit = 25, 0
+  ns.Apply()
+  local f = mob("f")
+  M.target, M.focus, M.hp = f, f, 1
+  M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 20 do f.hp = f.hp - 0.02 M.hp = f.hp M.hit(f) M.tick(1, 0) end
+  local function line(view)
+    for _, c in ipairs(view.cells) do
+      if c.textE and M.visible(c.textE) then return M.reveal(c.textE:GetText()) end
+    end
+  end
+  assert((line(ns.views[1])) == nil, "target: off, no line")
+  assert((line(ns.views[2]) or ""):match("^to 25%%: ~%d+ s$"), "focus: " .. tostring(line(ns.views[2])))
+  -- the window: each column steps its own value; the nameplates have yellow but no execute row
+  ns.ToggleOptions()
+  local w = ns.optionsWindow.widgets
+  assert(#w.leftRows == 23 and #w.rightRows == 23 and #w.plateRows == 20, "rows")
+  local plus = w.rightRows[19]
+  plus.scripts.OnClick(plus)
+  assert(ns.db.f.warn == 30 and ns.db.warn == 20 and ns.db.p.warn == 20, "focus yellow alone")
+  plus = w.plateRows[19]
+  plus.scripts.OnClick(plus)
+  assert(ns.db.p.warn == 30 and ns.db.warn == 20, "nameplate yellow alone")
+  plus = w.rightRows[22]
+  plus.scripts.OnClick(plus)
+  assert(ns.db.f.execute == 30 and ns.db.execute == 0, "focus execute alone")
+  -- counting off: its box stays live under the greyed column
+  w.plates.checked = false w.plates.scripts.OnClick(w.plates)
+  assert(w.plates:IsEnabled() and not w.plateRows[19]:IsEnabled(), "the box stays live")
 end)
 
 test("1.1.0, show boxes of the focus and the nameplates are their own", function()

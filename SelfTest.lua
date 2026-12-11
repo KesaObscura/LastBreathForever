@@ -42,7 +42,17 @@ do
     local steps = {}
     local function add(name, fn) steps[#steps + 1] = { name = name, fn = fn } end
     -- the five settings of one frame; on() makes that frame show with its own settings
-    local function frame(prefix, cfg, on, limits)
+    local function frame(prefix, cfg, on, limits, plate)
+      for _, v in ipairs(ns.WARNS) do
+        add(prefix .. ".warn=" .. v, function(db) on(db) cfg(db).warn = v end)
+      end
+      -- yellow at or under the red: only white and red
+      add(prefix .. ".warn under the red", function(db) on(db) cfg(db).urgent, cfg(db).warn = 30, 15 end)
+      if not plate then
+        for _, v in ipairs(ns.EXECUTES) do
+          add(prefix .. ".execute=" .. v, function(db) on(db) cfg(db).execute = v end)
+        end
+      end
       add(prefix .. ".scale=0.5", function(db) on(db) cfg(db).scale = 0.5 end)
       add(prefix .. ".scale=3", function(db) on(db) cfg(db).scale = 3 end)
       add(prefix .. ".icon flipped", function(db) on(db) cfg(db).icon = not cfg(db).icon end)
@@ -64,23 +74,17 @@ do
     frame("focus", function(db) return db.f end,
       function(db) db.focus, db.focusSame = true, false end, ns.LIMITS)
     frame("plates", function(db) return db.p end,
-      function(db) db.plates, db.allPlates, db.plateSame = true, true, false end, ns.PLATE_LIMITS)
+      function(db) db.plates, db.allPlates, db.plateSame = true, true, false end, ns.PLATE_LIMITS, true)
     for _, k in ipairs({ "focus", "focusSame", "plates", "allPlates", "plateSame" }) do
       add(k .. " flipped", function(db) db[k] = not db[k] end)
     end
-    for _, v in ipairs(ns.WARNS) do
-      add("warn=" .. v, function(db) db.warn = v end)
-    end
-    -- yellow at or under the red: only white and red
-    add("warn under the red", function(db) db.target, db.urgent, db.warn = true, 30, 15 end)
     add("target flipped", function(db) db.target = not db.target end)
     add("target off, focus and nameplates on", function(db) db.target, db.focus, db.plates, db.allPlates = false, true, true, true end)
-    for _, v in ipairs(ns.EXECUTES) do
-      add("execute=" .. v, function(db) db.target, db.focus, db.execute = true, true, v end)
-    end
+    -- the focus following the target shows the target's execute line
+    add("execute=20 focus as the target", function(db) db.target, db.focus, db.focusSame, db.execute = true, true, true, 20 end)
     -- the execute line with the long "~2:30" times, without the "~", and on its own focus look
     add("execute=35 limit=always tilde off", function(db) db.target, db.execute, db.limit, db.tilde = true, 35, 0, false end)
-    add("execute=20 own focus", function(db) db.focus, db.focusSame, db.execute, db.f.scale = true, false, 20, 2 end)
+    add("execute=20 own focus", function(db) db.focus, db.focusSame, db.f.execute, db.f.scale = true, false, 20, 2 end)
     local function plates(db) db.plates, db.allPlates = true, true end
     for _, at in ipairs(ns.PLATE_AT) do
       add("plateAt=" .. at, function(db) plates(db) db.plateAt = at end)

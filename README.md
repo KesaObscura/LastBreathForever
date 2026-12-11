@@ -39,7 +39,7 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
   target's and the focus's: see which mob of a pull goes down first. The same enemy shows the
   same number everywhere. Only for the last 30 s by default (up to 1:30), over the left end
   of the nameplate (or right of it, above it or left of it); size, place and the rest can be set.
-- **Yellow, then red**: yellow from about 20 s (one setting for all frames), then bigger red
+- **Yellow, then red**: yellow from about 20 s (set per frame), then bigger red
   numbers for the last seconds.
 - **Last seconds in red**: from 5 s up to a minute before the end (10 s by default), for the
   cooldowns, trinkets and potions you keep for the finish.
@@ -65,7 +65,7 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
 | `/lbf lock` | Locks them in place (a fight locks them too) |
 | `/lbf reset` | Puts them back in the middle of the screen |
 | `/lbf check` | Shows what the game answered in the last fights (for bug reports) |
-| `/lbf selftest` | Tries every setting for about 60 seconds and lists any error (`/lbf selftest stop` ends it) |
+| `/lbf selftest` | Tries every setting for about 75 seconds and lists any error (`/lbf selftest stop` ends it) |
 | `/lbf help` | Lists the commands |
 
 ## FAQ

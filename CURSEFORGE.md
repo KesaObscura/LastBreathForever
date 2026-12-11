@@ -38,13 +38,13 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left (5 minutes by default), or always.
 - **Last seconds in red**: off, 5, 10, 15, 20, 30 or 45 s, or 1 min.
-- **Yellow before the red** (all frames): off, 15, 20, 30 or 45 s, or 1 min.
-- **Time to execute** (target and focus): by class (20 % for warriors and paladins), off, or 10, 15, 20, 25, 30 or 35 %.
+- **Yellow before the red** (target, focus and nameplates each on their own): off, 15, 20, 30 or 45 s, or 1 min.
+- **Time to execute** (target and focus, each on their own): by class (20 % for warriors and paladins), off, or 10, 15, 20, 25, 30 or 35 %.
 - **Only elites and bosses**, **size**, **icon**, the **"~"** before the seconds (on by default: the seconds are an estimate), the **"s"** after them (off: "6" instead of "6 s").
 - **Show seconds** for the target: off keeps only the nameplates and the focus; the target is still counted, so its nameplate shows its seconds.
 - **Show**: Solo, In a party, In a raid, for each of target, focus and nameplates.
 - **Nameplates:** seconds at every nameplate, their own size and rules (from 30 s, 1 min or 1:30), above, right or left of the nameplate, moved up, down, left or right to fit your nameplate addon.
-- **Count every enemy with a nameplate** (General): a new target shows its seconds at once; off, only your target and focus are counted.
+- **Count every enemy with a nameplate**: a new target shows its seconds at once; off, only your target and focus are counted.
 - **Language**: your game's language or any of the 9; the window opens where you left it.
 - Unlock the frames to drag them anywhere; a fight locks them again.
 
@@ -58,7 +58,7 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 | `/lbf unlock` / `/lbf lock` | move the frames / lock them |
 | `/lbf reset` | put the frames back in the middle of the screen |
 | `/lbf check` | what the game answered in the last fights, for bug reports |
-| `/lbf selftest` | tries every setting for about 60 seconds and lists any error with the setting it came from; your settings come back (`/lbf selftest stop` ends it) |
+| `/lbf selftest` | tries every setting for about 75 seconds and lists any error with the setting it came from; your settings come back (`/lbf selftest stop` ends it) |
 | `/lbf help` | list the commands |
 
 ## FAQ

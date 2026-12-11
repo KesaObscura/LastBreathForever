@@ -35,8 +35,8 @@ ns.PLATE_AT = { "TOP", "RIGHT", "LEFT" } -- above, right or left of the nameplat
 ns.PLATE_Y, ns.PLATE_X = 60, 100 -- the offsets go from minus to plus this
 ns.PLATE_LIMITS = { 30, 60, 90 } -- above nameplates: seconds only, up to 1:30
 ns.URGENTS = { 0, 5, 10, 15, 20, 30, 45, 60 } -- "Last seconds in red": 0 = off
-ns.EXECUTES = { -1, 0, 10, 15, 20, 25, 30, 35 } -- "Time to execute", one value for target and focus
-ns.WARNS = { 0, 15, 20, 30, 45, 60 } -- "Yellow before the red", one value for all frames: 0 = off
+ns.EXECUTES = { -1, 0, 10, 15, 20, 25, 30, 35 } -- "Time to execute" (target and focus)
+ns.WARNS = { 0, 15, 20, 30, 45, 60 } -- "Yellow before the red": 0 = off
 -- longer times read as minutes: "~2:30" (to 10 s) from LONG s up, "~12 min" from MINUTES s up
 local LONG, MINUTES = 90, 600
 local SECONDS = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 50, 60,
@@ -60,7 +60,7 @@ local DEFAULTS = {
   plates = true,   -- follow enemies by their nameplates, also while they are not the target
   allPlates = true, -- seconds above every enemy's nameplate
   plateSame = false, -- the nameplates use the target frame's settings (own ones by default)
-  warn = 20,       -- seconds: yellow from here down until the red (all frames; 0 = off)
+  warn = 20,       -- seconds: yellow from here down until the red (0 = off)
   execute = -1,    -- percent: a line "to 20 %: ~12 s" under the target and focus seconds
                    -- (-1 = by class: 20 for warriors and paladins, off for the others; 0 = off)
   plateAt = "LEFT", -- where the seconds stand at the nameplate: from its left edge (with the offsets
@@ -70,7 +70,7 @@ local DEFAULTS = {
   language = "auto", -- "auto" = the game's language, else one of ns.LANGUAGES
 }
 ns.DEFAULTS = DEFAULTS
-ns.LOOK = { "scale", "icon", "tilde", "units", "limit", "urgent", "elite", "showSolo", "showParty", "showRaid" } -- what each frame can have of its own
+ns.LOOK = { "scale", "icon", "tilde", "units", "limit", "urgent", "elite", "showSolo", "showParty", "showRaid", "warn", "execute" } -- what each frame can have of its own
 
 local db
 local function Print(fmt, ...)
@@ -151,12 +151,20 @@ local function InitDB()
     if t.scale < 0.5 or t.scale > 3 then t.scale = DEFAULTS.scale end
     if not InList(limits or ns.LIMITS, t.limit) then t.limit = limits and limits[1] or DEFAULTS.limit end
     if not InList(ns.URGENTS, t.urgent) then t.urgent = DEFAULTS.urgent end
+    if not InList(ns.WARNS, t.warn) then t.warn = DEFAULTS.warn end
+    if not InList(ns.EXECUTES, t.execute) then t.execute = DEFAULTS.execute end
   end
   look(db)
+  -- once one value for all frames: frames with their own settings start from the target's
+  local function own(t)
+    if t.warn == nil then t.warn = db.warn end
+    if t.execute == nil then t.execute = db.execute end
+  end
   if type(db.f) ~= "table" then
     db.f = {}
     for _, k in ipairs(ns.LOOK) do db.f[k] = db[k] end
   end
+  own(db.f)
   look(db.f)
   if type(db.p) ~= "table" then
     -- plain numbers at the nameplates: only the last half minute, red like the target frame
@@ -165,9 +173,8 @@ local function InitDB()
   if type(db.plateY) ~= "number" or math.abs(db.plateY) > ns.PLATE_Y then db.plateY = DEFAULTS.plateY end
   if type(db.plateX) ~= "number" or math.abs(db.plateX) > ns.PLATE_X then db.plateX = DEFAULTS.plateX end
   if not InList(ns.PLATE_AT, db.plateAt) then db.plateAt = DEFAULTS.plateAt end
-  if not InList(ns.WARNS, db.warn) then db.warn = DEFAULTS.warn end
-  if not InList(ns.EXECUTES, db.execute) then db.execute = DEFAULTS.execute end
   db.where, db.probeLog, db.probeBar = nil, nil, nil -- left by test builds
+  own(db.p)
   look(db.p, ns.PLATE_LIMITS)
   db.onPlate = nil -- an option of a test build
   local known = db.language == "auto"
@@ -1182,9 +1189,9 @@ local function ShowBand(t, k, T, cfg, long, plate)
   elseif not (Alpha("sec", 1) and Alpha("mss", 0) and Alpha("mins", 0)) then
     return false
   end
-  -- white, then yellow (one mark for all frames), then red at the end: one of the three texts
+  -- white, then yellow, then red at the end: one of the three texts
   local red = cfg.urgent > 0 and ShareAt(cfg.urgent, T, start) or 0
-  local warn = db.warn or 0
+  local warn = cfg.warn or 0
   local yellow = (warn > cfg.urgent) and ShareAt(warn, T, start) or red
   if cfg.urgent > 0 then
     Band(urgentCurve, red, true)
@@ -1210,7 +1217,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
   if plate then return true end
   -- target and focus: the seconds until the enemy is down to the execute share (hidden below it,
   -- and for an enemy first hit at or below it)
-  local pct = ExecutePercent(db.execute)
+  local pct = ExecutePercent(cfg.execute)
   local share = pct / 100
   if share > 0 and share < start - 0.001 then
     exeCurve:ClearPoints()

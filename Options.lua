@@ -397,6 +397,26 @@ Build = function()
       { fmt = function(v) return v == 0 and L.optOff or Dur(v) end, next = InList(ns.URGENTS) },
       enabledIf)
     at(urgent.label)
+    local warn = Stepper(win, L.optWarn, L.tipWarn,
+      function() return cfg().warn end,
+      function(v) cfg().warn = v end,
+      { fmt = function(v) return v == 0 and L.optOff or Dur(v) end, next = InList(ns.WARNS) },
+      enabledIf)
+    at(warn.label)
+    -- target and focus: the time until the enemy is down to the execute share
+    local execute
+    if not plates then
+      local function Pct(v) return v == 0 and L.optOff or (v .. " %") end
+      execute = Stepper(win, L.optExe, L.tipExe,
+        function() return cfg().execute end,
+        function(v) cfg().execute = v end,
+        { fmt = function(v)
+            if v == -1 then return string.format(L.optExeClass, Pct(ns.ExecutePercent(-1))) end
+            return Pct(v)
+          end, next = InList(ns.EXECUTES), width = 100 },
+        enabledIf)
+      at(execute.label)
+    end
     local icon = Check(win, L.optIcon, L.tipIcon, function() return cfg().icon end,
       function(v) cfg().icon = v; changed() end, enabledIf)
     at(icon, 28)
@@ -434,9 +454,13 @@ Build = function()
     end
     y = y - 28
     local list = { size.minus, size.plus, size.tipArea, limit.minus, limit.plus, limit.tipArea,
-      urgent.minus, urgent.plus, urgent.tipArea, icon, tilde, units, elite, showTip, shows[1], shows[2], shows[3] }
+      urgent.minus, urgent.plus, urgent.tipArea, icon, tilde, units, elite, showTip, shows[1], shows[2], shows[3],
+      warn.minus, warn.plus, warn.tipArea }
+    if execute then
+      list[#list + 1], list[#list + 2], list[#list + 3] = execute.minus, execute.plus, execute.tipArea
+    end
     control(unpack(list))
-    return y, list
+    return y, list, warn, execute
   end
 
   local LX, RX, PX = PAD, COL + PAD, 2 * COL + PAD
@@ -452,7 +476,7 @@ Build = function()
   showTarget:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, introY)
   control(showTarget)
   -- live while anything uses these values: the target's seconds, or a frame that follows them
-  local y, leftRows = Column(LX + IN, rowsY, function() return db end, function()
+  local y, leftRows, warn, execute = Column(LX + IN, rowsY, function() return db end, function()
     return db.target or (db.focus and db.focusSame) or (db.plates and db.allPlates and db.plateSame)
   end, ns.Apply)
 
@@ -508,8 +532,14 @@ Build = function()
   local plateX = Offset(L.optPlateX, L.tipPlateX, "plateX", ns.PLATE_X)
   control(plateAt.minus, plateAt.plus, plateAt.tipArea, plateY.minus, plateY.plus, plateY.tipArea,
     plateX.minus, plateX.plus, plateX.tipArea)
-  -- why nothing shows at the nameplates: counting is switched off (the box under the columns),
-  -- or the game's own enemy nameplates are off
+  -- every enemy with a nameplate, not only target and focus: this column needs it
+  local plates = Check(win, L.optPlates, L.tipPlates, function() return db.plates end,
+    function(v) db.plates = v; ns.Apply() end)
+  plates:SetPoint("TOPLEFT", win, "TOPLEFT", PX + IN, py)
+  control(plates)
+  py = py - 28
+  -- why nothing shows at the nameplates: counting is switched off (the box above), or the
+  -- game's own enemy nameplates are off
   local platesOff = Label(win, L.warnNoPlates, "GameFontNormalSmall")
   platesOff:SetPoint("TOPLEFT", win, "TOPLEFT", PX + IN, py - 2)
   platesOff:SetWidth(COL - 2 * PAD - IN)
@@ -531,38 +561,6 @@ Build = function()
   y = math.min(y, py)
   -- the column lines end here: the rows below span the whole window
   local colBottom = y
-
-  -- under the columns: what is not one frame's own
-  y = y - 4
-  local hg = Header(win, L.optGeneral, W - 2 * PAD)
-  hg:SetPoint("TOPLEFT", win, "TOPLEFT", LX, y)
-  y = y - 30
-  -- one mark for all frames: yellow before the red, so one enemy has one colour everywhere
-  local warn = Stepper(win, L.optWarn, L.tipWarn,
-    function() return db.warn end,
-    function(v) db.warn = v end,
-    { fmt = function(v) return v == 0 and L.optOff or Dur(v) end, next = InList(ns.WARNS) })
-  warn.label:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
-  control(warn.minus, warn.plus, warn.tipArea)
-  y = y - ROW
-  -- target and focus: the time until the enemy is down to the execute share
-  local function Pct(v) return v == 0 and L.optOff or (v .. " %") end
-  local execute = Stepper(win, L.optExe, L.tipExe,
-    function() return db.execute end,
-    function(v) db.execute = v end,
-    { fmt = function(v)
-        if v == -1 then return string.format(L.optExeClass, Pct(ns.ExecutePercent(-1))) end
-        return Pct(v)
-      end, next = InList(ns.EXECUTES), width = 100 })
-  execute.label:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
-  control(execute.minus, execute.plus, execute.tipArea)
-  y = y - ROW
-  -- every enemy with a nameplate, not only target and focus: the nameplate column needs it
-  local plates = Check(win, L.optPlates, L.tipPlates, function() return db.plates end,
-    function(v) db.plates = v; ns.Apply() end)
-  plates:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
-  control(plates)
-  y = y - 28
 
   -- what the seconds are, across both columns
   y = y - 4
