@@ -589,9 +589,11 @@ Build = function()
   -- one screen pixel wide wherever the window stands: a thinner line is not drawn at all
   local function Thin(t, vertical)
     local set = PixelUtil and (vertical and PixelUtil.SetWidth or PixelUtil.SetHeight)
-    if not (set and pcall(set, t, 1)) then
+    if not (set and pcall(set, t, 1, 1)) then -- at least one pixel
       if vertical then t:SetWidth(1) else t:SetHeight(1) end
     end
+    if t.SetSnapToPixelGrid then pcall(t.SetSnapToPixelGrid, t, true) end
+    if t.SetTexelSnappingBias then pcall(t.SetTexelSnappingBias, t, 0) end
   end
   Thin(nline)
   local sep = win:CreateTexture(nil, "ARTWORK")
