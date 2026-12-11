@@ -416,6 +416,8 @@ Build = function()
           end, next = InList(ns.EXECUTES), width = 100 },
         enabledIf)
       at(execute.label)
+    else
+      y = y - ROW -- no execute line at the nameplates: the rows below stay level with the other columns
     end
     local icon = Check(win, L.optIcon, L.tipIcon, function() return cfg().icon end,
       function(v) cfg().icon = v; changed() end, enabledIf)
