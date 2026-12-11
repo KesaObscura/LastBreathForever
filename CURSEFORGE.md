@@ -41,8 +41,8 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 - **Yellow before the red** (all frames): off, 15, 20, 30 or 45 s, or 1 min.
 - **Time to execute** (target and focus): by class (20 % for warriors and paladins), off, or 10, 15, 20, 25, 30 or 35 %.
 - **Only elites and bosses**, **size**, **icon**, the **"~"** before the seconds (on by default: the seconds are an estimate), the **"s"** after them (off: "6" instead of "6 s").
-- **Show the target frame**: off keeps only the nameplates and the focus frame; the target is still counted, so its nameplate shows its seconds.
-- **Show in** (all frames): everywhere, only in dungeons and raids, or only in raids.
+- **Show seconds** for the target: off keeps only the nameplates and the focus; the target is still counted, so its nameplate shows its seconds.
+- **Show**: Solo, In a party, In a raid, for each of target, focus and nameplates.
 - **Nameplates:** count enemies that are not your target, seconds at every nameplate, their own size and rules (from 30 s, 1 min or 1:30), above, right or left of the nameplate, moved up, down, left or right to fit your nameplate addon.
 - **Language**: your game's language or any of the 9; the window opens where you left it.
 - Unlock the frames to drag them anywhere; a fight locks them again.

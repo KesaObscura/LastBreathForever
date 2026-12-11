@@ -112,8 +112,9 @@ function GetNumGroupMembers() return M.group end
 function UnitClassification(u) local m = mob(u) return m and m.class or "normal" end
 function UnitLevel(u) local m = mob(u) return m and m.level or 1 end
 M.playerClass = "PRIEST"
-M.instance = "none" -- "none", "party", "raid", ...
-function IsInInstance() return M.instance ~= "none", M.instance end
+M.raid = false -- in a raid group; M.group > 0 without it: a party
+function IsInRaid() return M.raid end
+function IsInGroup() return M.raid or M.group > 0 end
 function UnitClass(u) if u == "player" then return "Class", M.playerClass end end
 function UnitIsUnit(a, b)
   local x, y = mob(a), mob(b)

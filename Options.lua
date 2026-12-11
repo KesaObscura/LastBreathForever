@@ -19,12 +19,37 @@ local function Label(parent, text, font)
   return fs
 end
 
+-- the tooltips of the settings stand beside the window, level with the control, on the side of
+-- the screen with more room, so they never cover the settings they explain
+local function PlaceTip(owner)
+  local w = owner
+  while w.GetParent and w:GetParent() and w:GetParent() ~= UIParent do w = w:GetParent() end
+  local left, right, top = w.GetLeft and w:GetLeft(), w.GetRight and w:GetRight(), owner.GetTop and owner:GetTop()
+  local ui = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+  local width = UIParent.GetWidth and UIParent:GetWidth()
+  if w == owner or not (left and right and top and ui and width) then
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    return
+  end
+  local ws, os = w:GetEffectiveScale() / ui, owner:GetEffectiveScale() / ui
+  left, right, top = left * ws, right * ws, top * os
+  if math.max(width - right, left) < 200 then GameTooltip:SetOwner(owner, "ANCHOR_RIGHT") return end
+  GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+  GameTooltip:ClearAllPoints()
+  if width - right >= left then
+    GameTooltip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", right + 4, top)
+  else
+    GameTooltip:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - 4, top)
+  end
+end
+ns.PlaceTip = PlaceTip
+
 -- tooltip on hover, also on greyed-out controls: it says what the setting does
 local function Tip(frame, title, text)
   if frame.SetMotionScriptsWhileDisabled then frame:SetMotionScriptsWhileDisabled(true) end
   frame.tipTitle, frame.tipText = title, text
   frame:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    PlaceTip(self)
     GameTooltip:SetText(title, 1, 1, 1)
     GameTooltip:AddLine(text, 0.82, 0.82, 0.82, true)
     GameTooltip:Show()
@@ -383,15 +408,40 @@ Build = function()
     local elite = Check(win, L.optElite, L.tipElite, function() return cfg().elite end,
       function(v) cfg().elite = v end, enabledIf)
     at(elite, 28)
+    -- where this frame shows: alone, in a party, in a raid (any combination)
+    local showLabel = Label(win, L.optShowIn .. ":")
+    showLabel:SetPoint("TOPLEFT", win, "TOPLEFT", x, y - 4)
+    local showTip = TipArea(win, showLabel, L.optShowIn, L.tipShowIn)
+    local shows, widths, need = {}, {}, math.ceil(showLabel:GetStringWidth() or 60) + 6
+    for i, key in ipairs({ "showSolo", "showParty", "showRaid" }) do
+      local cb = Check(win, L[key], L.tipShowIn, function() return cfg()[key] end,
+        function(v) cfg()[key] = v; changed() end, enabledIf)
+      -- each box right after the label before it (label lengths differ a lot between languages)
+      widths[i] = 26 + math.max(30, math.ceil(cb.label and cb.label:GetStringWidth() or 60)) + 10
+      need = need + widths[i]
+      shows[i] = cb
+    end
+    -- too long for one line in this language: the boxes go on the line under "Show:"
+    local sx = x + math.ceil(showLabel:GetStringWidth() or 60) + 6
+    if need > COL - 2 * PAD - 4 then
+      y = y - 22
+      sx = x
+    end
+    for i, cb in ipairs(shows) do
+      cb:SetPoint("TOPLEFT", win, "TOPLEFT", sx, y)
+      sx = sx + widths[i]
+    end
+    y = y - 28
     local list = { size.minus, size.plus, size.tipArea, limit.minus, limit.plus, limit.tipArea,
-      urgent.minus, urgent.plus, urgent.tipArea, icon, tilde, units, elite }
+      urgent.minus, urgent.plus, urgent.tipArea, icon, tilde, units, elite, showTip, shows[1], shows[2], shows[3] }
     control(unpack(list))
     return y, list
   end
 
   local LX, RX, PX = PAD, COL + PAD, 2 * COL + PAD
+  -- the same switch on the same line in all three columns: "show" first, "same as target" second
   local introY = top - 30
-  local rowsY = introY - 84
+  local rowsY = introY - 60
 
   -- left: the target
   local h1 = Header(win, L.optTarget, COL - 2 * PAD)
@@ -400,9 +450,6 @@ Build = function()
     function(v) db.target = v; ns.Apply() end)
   showTarget:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, introY)
   control(showTarget)
-  local intro = Label(win, L.noteTarget, "GameFontHighlightSmall")
-  intro:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, introY - 32)
-  intro:SetWidth(COL - 2 * PAD - IN)
   local y, leftRows = Column(LX + IN, rowsY, function() return db end, function() return db.target end, ns.Apply)
 
   -- right: the focus. Two switches, then the same rows: the target's values greyed out while
@@ -423,16 +470,13 @@ Build = function()
   -- the focus's: the same enemy shows the same number everywhere), following enemies by them
   local h3 = Header(win, L.optPlatesHead, COL - 2 * PAD)
   h3:SetPoint("TOPLEFT", win, "TOPLEFT", PX, top)
-  local plates = Check(win, L.optPlates, L.tipPlates, function() return db.plates end,
-    function(v) db.plates = v; ns.Apply() end)
-  plates:SetPoint("TOPLEFT", win, "TOPLEFT", PX + IN, introY)
   local allPlates = Check(win, L.optAllPlates, L.tipAllPlates, function() return db.allPlates end,
     function(v) db.allPlates = v; ns.Apply() end, function() return db.plates end)
-  allPlates:SetPoint("TOPLEFT", win, "TOPLEFT", PX + IN, introY - 26)
+  allPlates:SetPoint("TOPLEFT", win, "TOPLEFT", PX + IN, introY)
   local plateSame = Check(win, L.optSame, L.tipSamePlates, function() return db.plateSame end,
     function(v) db.plateSame = v; ns.Apply() end, function() return db.plates and db.allPlates end)
-  plateSame:SetPoint("TOPLEFT", win, "TOPLEFT", PX + IN, introY - 52)
-  control(plates, allPlates, plateSame)
+  plateSame:SetPoint("TOPLEFT", win, "TOPLEFT", PX + IN, introY - 26)
+  control(allPlates, plateSame)
   local py, plateRows = Column(PX + IN, rowsY, function() return db.plateSame and db or db.p end,
     function() return db.plates and db.allPlates and not db.plateSame end, ns.Apply, true)
   -- rows only here: where the seconds stand at the nameplate, and how far moved from there
@@ -477,6 +521,8 @@ Build = function()
   end)
   py = py - 30
   y = math.min(y, py)
+  -- the column lines end here: the rows below span the whole window
+  local colBottom = y
 
   -- one mark for all frames: yellow before the red, so one enemy has one colour everywhere
   y = y - 6
@@ -499,15 +545,12 @@ Build = function()
   execute.label:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
   control(execute.minus, execute.plus, execute.tipArea)
   y = y - ROW
-  -- all frames: everywhere, or only in dungeons and raids, or only in raids
-  local WHERE_TEXT = { all = "whereAll", group = "whereGroup", raid = "whereRaid" }
-  local where = Stepper(win, L.optWhere, L.tipWhere,
-    function() return db.where end,
-    function(v) db.where = v; ns.Apply() end,
-    { fmt = function(v) return L[WHERE_TEXT[v]] end, next = InList(ns.WHERES), width = 150 })
-  where.label:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
-  control(where.minus, where.plus, where.tipArea)
-  y = y - ROW
+  -- every enemy with a nameplate, not only target and focus: the nameplate column needs it
+  local plates = Check(win, L.optPlates, L.tipPlates, function() return db.plates end,
+    function(v) db.plates = v; ns.Apply() end)
+  plates:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
+  control(plates)
+  y = y - 28
 
   -- what the seconds are, across both columns
   y = y - 4
@@ -524,12 +567,12 @@ Build = function()
   sep:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
   sep:SetWidth(1)
   sep:SetPoint("TOP", win, "TOPLEFT", COL, top - 22)
-  sep:SetPoint("BOTTOM", win, "TOPLEFT", COL, y + noteH + 16)
+  sep:SetPoint("BOTTOM", win, "TOPLEFT", COL, colBottom + 4)
   local sep2 = win:CreateTexture(nil, "ARTWORK")
   sep2:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
   sep2:SetWidth(1)
   sep2:SetPoint("TOP", win, "TOPLEFT", 2 * COL, top - 22)
-  sep2:SetPoint("BOTTOM", win, "TOPLEFT", 2 * COL, y + noteH + 16)
+  sep2:SetPoint("BOTTOM", win, "TOPLEFT", 2 * COL, colBottom + 4)
 
   -- footer across both columns: the language (left), placing the frames (right)
   local fline = win:CreateTexture(nil, "ARTWORK")
@@ -567,7 +610,7 @@ Build = function()
   control(lang, langTip, lock, reset)
   win:SetHeight(-(y - 22 - 16))
   win.widgets = { show = show, sameAs = sameAs, lang = lang, lock = lock, reset = reset,
-    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute, where = where, showTarget = showTarget,
+    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute, showTarget = showTarget,
     leftRows = leftRows, rightRows = rightRows }
   ns.optionsWindow = win
 end

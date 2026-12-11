@@ -51,8 +51,8 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
   screen while an ally is your target.
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left, or always.
 - **Only elites and bosses**, size, icon, the "~" before the seconds, plain numbers ("6" instead of "6 s"), position: settings in three columns, target, focus and nameplates.
-- **Only the nameplates?** Hide the target frame; the target's nameplate still shows its seconds.
-- **Show in**: everywhere, only in dungeons and raids, or only in raids.
+- **Only the nameplates?** Untick "Show seconds" for the target; the target's nameplate still shows its seconds.
+- **Show**: Solo, In a party, In a raid, for each of target, focus and nameplates.
 - **9 languages**: English, Deutsch, Español (EU and AL), Français, Русский, 한국어, Português,
   简体中文, 繁體中文. The addon follows your game language, or choose one in the settings.
 

@@ -7,7 +7,7 @@ do
   local STEP = 0.5 -- seconds per step: a full update of the seconds and a few frames
   -- what a step may change (unlocking the frames is left out: it moves things under the mouse)
   local KEYS = { "scale", "icon", "tilde", "units", "limit", "urgent", "elite", "focus", "focusSame", "plates",
-    "allPlates", "plateSame", "warn", "execute", "target", "where", "plateAt", "plateY", "plateX", "language" }
+    "allPlates", "plateSame", "warn", "execute", "target", "showSolo", "showParty", "showRaid", "plateAt", "plateY", "plateX", "language" }
   -- settings no step changes, on purpose
   local SKIP = { locked = true, platePlace2 = true }
   ns.SELFTEST_KEYS, ns.SELFTEST_SKIP = KEYS, SKIP
@@ -50,6 +50,9 @@ do
       add(prefix .. ".units flipped", function(db) on(db) cfg(db).units = not cfg(db).units end)
       add(prefix .. ".units and tilde off", function(db) on(db) cfg(db).units, cfg(db).tilde = false, false end)
       add(prefix .. ".elite flipped", function(db) on(db) cfg(db).elite = not cfg(db).elite end)
+      for _, k in ipairs({ "showSolo", "showParty", "showRaid" }) do
+        add(prefix .. "." .. k .. " flipped", function(db) on(db) cfg(db)[k] = not cfg(db)[k] end)
+      end
       for _, v in ipairs(limits) do
         add(prefix .. ".limit=" .. v, function(db) on(db) cfg(db).limit = v end)
       end
@@ -72,9 +75,6 @@ do
     add("warn under the red", function(db) db.urgent, db.warn = 30, 15 end)
     add("target flipped", function(db) db.target = not db.target end)
     add("target off, focus and nameplates on", function(db) db.target, db.focus, db.plates, db.allPlates = false, true, true, true end)
-    for _, v in ipairs(ns.WHERES) do
-      add("where=" .. v, function(db) db.where = v end)
-    end
     for _, v in ipairs(ns.EXECUTES) do
       add("execute=" .. v, function(db) db.focus, db.execute = true, v end)
     end
@@ -123,6 +123,10 @@ do
     add("nameplates left, far up and left, smallest, follow the target", function(db)
       all(db, false)
       db.plateAt, db.plateY, db.plateX, db.scale = "LEFT", ns.PLATE_Y, -ns.PLATE_X, 0.5
+    end)
+    add("all frames only in a raid", function(db)
+      all(db, true)
+      for _, c in ipairs({ db, db.f, db.p }) do c.showSolo, c.showParty, c.showRaid = false, false, true end
     end)
     add("nameplates counted but not shown", function(db)
       db.plates, db.allPlates = true, false
