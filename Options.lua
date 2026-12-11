@@ -567,14 +567,14 @@ Build = function()
     since = 0
     platesOff.Refresh()
   end)
-  py = py - 30
+  py = py - 40 -- room for two lines of the hint, also in the larger Chinese and Korean letters
 
   -- what the seconds are: at the bottom of the first two columns, level with the last box of
   -- the longer nameplate column
   y = y - 8
   local note = Label(win, L.optNote, "GameFontDisableSmall")
   if note.SetJustifyV then note:SetJustifyV("BOTTOM") end
-  note:SetPoint("BOTTOMLEFT", win, "TOPLEFT", LX + IN, math.min(py + 18, y - 24))
+  note:SetPoint("BOTTOMLEFT", win, "TOPLEFT", LX + IN, math.min(py + 28, y - 24))
   note:SetWidth(2 * COL - 2 * PAD - IN)
   note:SetTextColor(GREY[1] + 0.2, GREY[2] + 0.2, GREY[3] + 0.2)
   -- a line over the note, as wide as the two columns
