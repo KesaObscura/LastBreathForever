@@ -288,6 +288,9 @@ do
     hi = hi - STEP
   end
 end
+-- below the lowest share there is too little left to count from: such a unit gets no seconds,
+-- only the sign that it is followed
+BANDS[#BANDS + 1] = { lo = 0, hi = LOWEST, start = LOWEST, low = true }
 -- the bands a unit can be in: taken out of combat, or already fighting
 local FRESH, FIGHTING = { 1 }, {}
 for k = 2, #BANDS do
@@ -330,8 +333,12 @@ local function InitCurves()
   for k, b in ipairs(BANDS) do
     local c = NewCurve(true)
     if not c then return false end
-    c:AddPoint(0, OFF)
-    c:AddPoint(b.lo, ON)
+    if b.lo > 0 then
+      c:AddPoint(0, OFF)
+      c:AddPoint(b.lo, ON)
+    else
+      c:AddPoint(0, ON)
+    end
     if b.hi <= 1 then c:AddPoint(b.hi, OFF) end
     bandCurves[k] = c
   end
@@ -1257,6 +1264,7 @@ local fac = {}
 -- (seconds only, no "counting" sign)
 local function ShowBand(t, k, T, cfg, long, plate)
   local b, unit = BANDS[k], t.unit
+  if b.low then return Alpha("num", 0) and Alpha("wait", plate and 0 or 1) end
   local start = b.start
   local limit = cfg.limit > 0 and cfg.limit or CAP
   if plate and limit > LONG then limit = LONG end
@@ -1291,13 +1299,14 @@ local function ShowBand(t, k, T, cfg, long, plate)
   Text("textW", text)
   -- "Show from": hidden while more than the limit is left, and until the unit has lost
   -- enough for an estimate; while it waits for that, the dim "counting" sign
-  local top = start - LostNeeded(unit, b.full, T)
+  local top = start - LostNeeded(unit, b.full, t.since or T)
   Band(cv.limitCurve, math.min(ShareAt(limit, T, start), top), true)
   if not Op("num", unit, cv.limitCurve) then return false end
   if plate then
     if not Alpha("wait", 0) then return false end
   else
-    Band(cv.waitCurve, top, false)
+    -- the sign also while more than "Show from" is left: the frame is never empty in a fight
+    Band(cv.waitCurve, math.min(ShareAt(limit, T, start), top), false)
     if not Op("wait", unit, cv.waitCurve) then return false end
   end
   -- which text: seconds below LONG, "~2:30" up to MINUTES, "~12 min" above
@@ -1507,9 +1516,11 @@ local function Work(clock, t0)
         -- hit and go on counting down between hits (instead of going up until the next one);
         -- when the next hit is late the seconds stand still
         j.T, j.shift = T, math.min(u, gap) - gap / 2
+        t.since = T
       else
         -- the time runs on between hits, but stands still in a pause
         if u <= math.max(PAUSE, 4 * gap) then T = T + u else T = T + gap end
+        t.since = T -- the time the fight on it has lasted: how much must be lost goes by this
         if solo then
           j.T, j.shift = T, 0
         elseif Boss(unit) then

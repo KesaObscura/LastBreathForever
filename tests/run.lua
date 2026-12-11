@@ -329,11 +329,14 @@ test("nameplates: a 0.2.0-0.2.2 save (no place saved, height 6) moves to the new
   assert(ns.db.plateAt == "LEFT" and ns.db.plateY == 24 and ns.db.plateX == 60)
 end)
 
-test("a target first hit below 20 % shows nothing", function()
+test("a target first hit below 20 % gets no seconds, only the dim sign", function()
   local ns = fresh()
   M.hp = 0.18
   fight(6, 0.02)
-  assert(not shown(ns))
+  assert(not shown(ns), "no seconds")
+  local sign = false
+  for _, c in ipairs(ns.cells) do if M.visible(c.waitIcon) or M.visible(c.waitText) then sign = true end end
+  assert(sign, "the sign that it is followed")
 end)
 
 test("a boss the group hit first (98 %) still shows", function()
@@ -476,6 +479,9 @@ test("'Show from': hidden while more than the limit is left", function()
   local ns = fresh({ db = { limit = 30 } })
   fight(5, 0.01)                                  -- 95 % after 5 s: about 100 s left
   assert(not shown(ns), "100 s left, limit 30 s")
+  local sign = false
+  for _, c in ipairs(ns.cells) do if M.visible(c.waitIcon) or M.visible(c.waitText) then sign = true end end
+  assert(sign, "the dim sign meanwhile: the frame is not empty in a fight")
   hitFor(20, 0.04)                                -- 15 % left
   assert(shown(ns), "a few seconds left")
 end)
