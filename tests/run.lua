@@ -733,19 +733,17 @@ test("unlocked with the focus frame: two plates, each keeps its own place", func
   assert(not M.visible(v2.plate), "switched off: no second plate")
 end)
 
-test("test builds: /lbf shots takes screenshots in boss fights, every 10 s, then switches off", function()
-  local ns = fresh()
+test("release: no screenshots of the test builds, an old switch is cleared", function()
+  local ns = fresh({ db = { shots = true } })
+  assert(ns.db.shots == nil, "cleared at login")
   local n = 0
   Screenshot = function() n = n + 1 end
   SlashCmdList.LASTBREATHFOREVER("shots")
-  assert(ns.db.shots == true)
+  assert(ns.db.shots == nil, "no such command")
   M.fire("ENCOUNTER_START", 592)
   M.target, M.hp = boss(), 1 M.fire("PLAYER_TARGET_CHANGED")
   fight(25, 0.01)
-  assert(n == 3, "25 s: three screenshots, got " .. n)
-  SlashCmdList.LASTBREATHFOREVER("shots")
-  M.tick(20, 0)
-  assert(n == 3 and ns.db.shots == nil, "off")
+  assert(n == 0, "no screenshots, got " .. n)
   Screenshot = nil
 end)
 

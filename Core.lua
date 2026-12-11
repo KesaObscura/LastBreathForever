@@ -186,7 +186,7 @@ local function InitDB()
     if p ~= nil and (type(p) ~= "table" or type(p[1]) ~= "number" or type(p[2]) ~= "number") then db[key] = nil end
   end
   if type(db.checks) ~= "table" then db.checks = {} end
-  if db.shots ~= true then db.shots = nil end -- test builds only: screenshots during fights
+  db.shots = nil -- a switch of the test builds
   ns.db = db
 end
 
@@ -1477,7 +1477,6 @@ local function Update()
   local shown = 0
   for _, v in pairs(plateViews) do if v.track then shown = shown + 1 end end
   if shown > plateStat.shown then plateStat.shown = shown end
-  ns.platesShown = shown
 end
 ns.Update = Update
 ns.ForceCycle = function() forceCycle = true end
@@ -1601,14 +1600,6 @@ ev:SetScript("OnUpdate", function(_, elapsed)
     end
   end
   if acc ~= 0 and ok then return end
-  -- test builds: a screenshot every 10 s in a boss fight or with seconds on 2+ nameplates
-  if db.shots and inCombat and (encounter or (ns.platesShown or 0) >= 2) and type(Screenshot) == "function" then
-    local now = GetTime()
-    if now - (ns.lastShot or 0) >= 10 and (ns.shotCount or 0) < 60 then
-      ns.lastShot, ns.shotCount = now, (ns.shotCount or 0) + 1
-      pcall(Screenshot)
-    end
-  end
   if not ok then
     for _, v in ipairs(views) do HideCells(v) end
     for _, v in pairs(plateViews) do HideCells(v) end
@@ -1731,11 +1722,6 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
     if inCombat then Print("%s", L.msgNoCombat) else ns.SetLocked(false) end
   elseif msg == "reset" then
     ns.ResetPosition()
-  elseif msg == "shots" then
-    -- test builds only, not in the help: screenshots during fights
-    db.shots = not db.shots or nil
-    ns.shotCount = 0
-    Print("screenshots %s (every 10 s: bosses, 2+ nameplates with seconds; at most 60)", db.shots and "ON" or "off")
   elseif msg == "selftest" or msg == "selftest stop" then
     if ns.SelfTest then ns.SelfTest(msg == "selftest stop") end
   elseif msg == "check" then
