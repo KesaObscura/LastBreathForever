@@ -72,14 +72,14 @@ do
       add("warn=" .. v, function(db) db.warn = v end)
     end
     -- yellow at or under the red: only white and red
-    add("warn under the red", function(db) db.urgent, db.warn = 30, 15 end)
+    add("warn under the red", function(db) db.target, db.urgent, db.warn = true, 30, 15 end)
     add("target flipped", function(db) db.target = not db.target end)
     add("target off, focus and nameplates on", function(db) db.target, db.focus, db.plates, db.allPlates = false, true, true, true end)
     for _, v in ipairs(ns.EXECUTES) do
-      add("execute=" .. v, function(db) db.focus, db.execute = true, v end)
+      add("execute=" .. v, function(db) db.target, db.focus, db.execute = true, true, v end)
     end
     -- the execute line with the long "~2:30" times, without the "~", and on its own focus look
-    add("execute=35 limit=always tilde off", function(db) db.execute, db.limit, db.tilde = 35, 0, false end)
+    add("execute=35 limit=always tilde off", function(db) db.target, db.execute, db.limit, db.tilde = true, 35, 0, false end)
     add("execute=20 own focus", function(db) db.focus, db.focusSame, db.execute, db.f.scale = true, false, 20, 2 end)
     local function plates(db) db.plates, db.allPlates = true, true end
     for _, at in ipairs(ns.PLATE_AT) do
@@ -95,7 +95,7 @@ do
     end
     -- where trouble is most likely: everything on at once, at the ends of the ranges
     local function all(db, own)
-      db.focus, db.plates, db.allPlates = true, true, true
+      db.target, db.focus, db.plates, db.allPlates = true, true, true, true
       db.focusSame, db.plateSame = not own, not own
     end
     add("all frames smallest, always, red 60 s", function(db)
@@ -187,6 +187,12 @@ do
     run.i = run.i + 1
     local step = run.steps[run.i]
     if not step then return Finish(false) end
+    -- unlocked meanwhile: no seconds on screen, nothing more to test
+    if not db.locked then
+      ns.Print("self-test: the frames were unlocked.")
+      run.i = run.i - 1
+      return Finish(true)
+    end
     if run.i > 1 and (run.i - 1) % 10 == 0 then
       ns.Print("self-test: %d of %d ...", run.i - 1, #run.steps)
     end

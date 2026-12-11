@@ -1551,7 +1551,7 @@ test("/lbf selftest cut off by a reload: the settings come back at the next logi
   local before = settingsOf(ns.db)
   SlashCmdList.LASTBREATHFOREVER("selftest")
   M.tick(3, 0)
-  assert(not sameSettings(before, settingsOf(ns.db)) or ns.db.selftestBackup, "in the middle")
+  assert(ns.db.selftestBackup, "in the middle: the settings are kept aside")
   local saved = LastBreathForeverDB
   ns = fresh({ db = saved })
   assert(chatHas("self-test was cut off"))
@@ -1610,6 +1610,39 @@ test("/lbf selftest covers every setting: a new setting needs its steps (or a re
   for _, g in ipairs({ "f.", "p." }) do
     for _, k in ipairs(ns.LOOK) do assert(changed[g .. k], "no step changes " .. g .. k) end
   end
+end)
+
+test("/lbf selftest: a second start changes nothing; unlocking ends it; its steps show the target and walk the execute list", function()
+  local ns = fresh({ db = { target = false, scale = 2 } })
+  local names = {}
+  for _, st in ipairs(ns.SelfTestSteps()) do
+    names[st.name] = true
+    local d = { target = false, f = {}, p = {} }
+    if st.name:find("^target%.") or st.name:find("^execute=%-?%d+$") or st.name:find("^all frames") then
+      st.fn(d)
+      assert(d.target == true, st.name .. " leaves the target's seconds off")
+    end
+  end
+  for _, v in ipairs(ns.EXECUTES) do assert(names["execute=" .. v], "no step execute=" .. v) end
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  M.tick(2, 0)
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  assert(M.chat[#M.chat]:find("already running", 1, true), M.chat[#M.chat])
+  assert(ns.db.selftestBackup.scale == 2 and ns.db.selftestBackup.target == false, "the player's settings stay kept aside")
+  ns.SetLocked(false, true)
+  M.tick(1, 0)
+  assert(ns.db.selftestBackup == nil and ns.db.scale == 2 and ns.db.target == false, "ended, settings back")
+  local said
+  for _, l in ipairs(M.chat) do if l:find("frames were unlocked", 1, true) then said = true end end
+  assert(said, "says why")
+end)
+
+test("show: the game not saying whether you are in a group shows everywhere", function()
+  local ns = fresh({ db = { showSolo = false, showParty = false, showRaid = false } })
+  IsInRaid = function() error("no answer") end
+  ns.CheckGroup() ns.Apply()
+  fight(20, 0.02)
+  assert(shown(ns), "unknown group: shown")
 end)
 
 test("/lbf selftest: not while the frames are unlocked; stop and start at once keeps one pace", function()
@@ -1683,6 +1716,16 @@ test("1.1.0, settings window: the new controls write their settings; the target 
   assert(ns.db.execute == 0, "execute: by class -> off")
   for _ = 1, 10 do w.execute.plus.scripts.OnClick(w.execute.plus) end
   assert(ns.db.execute == 35 and not w.execute.plus:IsEnabled(), "execute: up to 35 %")
+  -- the same boxes of the focus and of the nameplates write their own settings
+  click(w.sameAs, false)
+  click(w.rightRows[12], false) click(w.rightRows[15], false)
+  assert(ns.db.f.units == false and ns.db.f.showSolo == false, "focus boxes")
+  click(w.plateRows[12], true) click(w.plateRows[17], false)
+  assert(ns.db.p.units == true and ns.db.p.showRaid == false, "nameplate boxes")
+  ns.db.units, ns.db.showSolo, ns.db.showRaid = true, true, true
+  click(w.rightRows[12], true) click(w.plateRows[17], true)
+  assert(ns.db.f.units == true and ns.db.p.showRaid == true and ns.db.units == true, "each its own table")
+  click(w.sameAs, true)
   click(w.showTarget, false)
   assert(ns.db.target == false and not M.visible(ns.hud), "target's seconds off")
   assert(rows[12]:IsEnabled(), "the focus follows the target: its column stays live")

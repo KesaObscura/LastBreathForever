@@ -613,10 +613,11 @@ Build = function()
     if db.locked then
       -- the frames to drag stand where this window is: out of the way (their Settings button
       -- brings it back)
+      if ns.InCombat and ns.InCombat() then ns.Print("%s", L.msgNoCombat) return end
       ns.SetLocked(false)
       if not db.locked then win:Hide() end
     else
-      ns.SetLocked(true, true)
+      ns.SetLocked(true)
     end
   end)
   lock.Refresh = function()
