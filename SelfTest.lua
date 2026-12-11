@@ -60,7 +60,7 @@ do
         add(prefix .. ".urgent=" .. v, function(db) on(db) cfg(db).urgent = v end)
       end
     end
-    frame("target", function(db) return db end, function() end, ns.LIMITS)
+    frame("target", function(db) return db end, function(db) db.target = true end, ns.LIMITS)
     frame("focus", function(db) return db.f end,
       function(db) db.focus, db.focusSame = true, false end, ns.LIMITS)
     frame("plates", function(db) return db.p end,
@@ -196,7 +196,9 @@ do
     if ok then ok, err = pcall(Language, db) end
     if not ok then Note(err) end
     if ns.ForceCycle then ns.ForceCycle() end
-    C_Timer.After(STEP, Next)
+    -- a test stopped and started again meanwhile: the old chain ends here
+    local mine = run
+    C_Timer.After(STEP, function() if run == mine then Next() end end)
   end
 
   function ns.SelfTest(stop)
@@ -206,6 +208,8 @@ do
     end
     if run then ns.Print("self-test is already running (/lbf selftest stop).") return end
     local db = ns.db
+    -- unlocked frames show no seconds: nothing would be tested
+    if not db.locked then ns.Print("self-test: lock the frames first (/lbf lock).") return end
     db.selftestBackup = Save(db)
     run = { steps = Steps(), i = 0, errors = {}, seen = {}, start = GetTime(),
       combat = InCombatLockdown and InCombatLockdown() == true }

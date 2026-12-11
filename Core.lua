@@ -167,7 +167,7 @@ local function InitDB()
   if not InList(ns.PLATE_AT, db.plateAt) then db.plateAt = DEFAULTS.plateAt end
   if not InList(ns.WARNS, db.warn) then db.warn = DEFAULTS.warn end
   if not InList(ns.EXECUTES, db.execute) then db.execute = DEFAULTS.execute end
-  db.where = nil -- an option of a test build
+  db.where, db.probeLog, db.probeBar = nil, nil, nil -- left by test builds
   look(db.p, ns.PLATE_LIMITS)
   db.onPlate = nil -- an option of a test build
   local known = db.language == "auto"
@@ -879,7 +879,9 @@ local function Enabled(v)
   -- unlocked frames always show, so they can be placed anywhere
   if db.locked and group and not Cfg(v)[group] then return false end
   if v.plateView then return db.plates and db.allPlates end
-  if v.unit == "target" then return db.target end
+  -- the target's place holds the Lock and Settings buttons: while unlocked it shows even when
+  -- the target's seconds are switched off
+  if v.unit == "target" then return db.target or not db.locked end
   return db.focus
 end
 
@@ -1029,6 +1031,7 @@ local function BuildAll()
   setBtn:SetPoint("TOPLEFT", main.hud, "BOTTOM", 2, -5)
   setBtn:SetScript("OnClick", function() if ns.ToggleOptions then ns.ToggleOptions(true) end end)
   ns.views, ns.hud, ns.cells = views, main.hud, main.cells
+  ns.lockBtn = lockBtn
   ns.targetSlots, ns.focusTrack, ns.plateTracks, ns.plateViews = targetSlots, focusTrack, plateTracks, plateViews
 end
 
@@ -1583,149 +1586,6 @@ ev:SetScript("OnUpdate", function(_, elapsed)
   end
 end)
 
--- test builds only (/lbf probe, not saved): the target's health share before a hit, at the hit
--- event and 0.15 s later, to see whether the game updates the health before or after the event
-local probe
-local function Probe(on)
-  if not on then if probe then probe.f:Hide() end probe, ns.probe = nil, nil return end
-  if not probe then
-    local curve = NewCurve(false)
-    if not curve then Print("probe: no curves") return end
-    curve:AddPoint(0, 0) curve:AddPoint(1, 100)
-    local f = CreateFrame("Frame", nil, UIParent)
-    f:SetSize(1, 1) f:SetPoint("CENTER", UIParent, "CENTER", 0, 220)
-    local function Line(y)
-      local fs = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLargeOutline")
-      fs:SetPoint("CENTER", f, "CENTER", 0, y)
-      return fs
-    end
-    probe = { f = f, curve = curve, before = Line(40), at = Line(0), after = Line(-40), shots = 0 }
-    -- does a bar take the game's hidden number? (a status bar, and a texture's width)
-    local bar = CreateFrame("StatusBar", nil, f)
-    bar:SetSize(200, 14) bar:SetPoint("CENTER", f, "CENTER", 0, -75)
-    pcall(bar.SetStatusBarTexture, bar, "Interface\\TargetingFrame\\UI-StatusBar")
-    pcall(bar.SetStatusBarColor, bar, 0.6, 0.36, 1)
-    pcall(bar.SetMinMaxValues, bar, 0, 100)
-    local bg = bar:CreateTexture(nil, "BACKGROUND") bg:SetAllPoints(bar) bg:SetColorTexture(0, 0, 0, 0.5)
-    local strip = f:CreateTexture(nil, "ARTWORK")
-    strip:SetPoint("LEFT", bar, "LEFT", 0, -16) strip:SetHeight(6) strip:SetWidth(200)
-    strip:SetColorTexture(1, 0.65, 0.1, 1)
-    local barLabel = Line(-100)
-    probe.bar, probe.strip = bar, strip
-    probe.wCurve = NewCurve(false)
-    probe.wCurve:AddPoint(0, 0) probe.wCurve:AddPoint(1, 200)
-    local function note(key, ok, err)
-      db.probeBar = type(db.probeBar) == "table" and db.probeBar or {}
-      local r = db.probeBar
-      if ok then r[key .. "Ok"] = (r[key .. "Ok"] or 0) + 1
-      elseif not r[key .. "Err"] then r[key .. "Err"] = tostring(err) end
-      return ok
-    end
-    probe.Bar = function()
-      local ok, v = Percent("target", curve)
-      if not ok then return end
-      local okB, errB = pcall(bar.SetValue, bar, v)
-      okB = note("statusBar", okB, errB)
-      local okP, w = Percent("target", probe.wCurve)
-      local okW, errW = false, "no width"
-      if okP then okW, errW = pcall(strip.SetWidth, strip, w) end
-      okW = note("width", okW, errW)
-      barLabel:SetText(string.format("bar: %s, width: %s", okB and "ok" or "FAILED", okW and "ok" or "FAILED"))
-    end
-    local function Set(fs, label)
-      local ok, v = Percent("target", curve)
-      if not ok then fs:SetText(label .. ": ?") return end
-      local okF, text = pcall(string.format, label .. ": %.1f %%", v)
-      fs:SetText(okF and text or (label .. ": ?"))
-    end
-    probe.Set = Set
-    local wait
-    f:SetScript("OnUpdate", function(_, dt)
-      if not wait then
-        -- the share as the last frame saw it, until a hit freezes it
-        if UnitExists("target") then Set(probe.before, "before") probe.Bar() end
-      else
-        wait = wait - dt
-        if wait <= 0 then
-          wait = nil
-          Set(probe.after, "0.15 s later")
-          if probe.shots < 20 and type(Screenshot) == "function" then
-            probe.shots = probe.shots + 1
-            pcall(Screenshot)
-          end
-        end
-      end
-    end)
-    local ev = CreateFrame("Frame")
-    ev:SetScript("OnEvent", function(_, _, u, action)
-      if not probe or u ~= "target" or IsSecret(action) or action ~= "WOUND" then return end
-      Set(probe.at, "at the hit")
-      wait = 0.15
-    end)
-    if not pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "target") then pcall(ev.RegisterEvent, ev, "UNIT_COMBAT") end
-  end
-  probe.f:Show()
-  ns.probe = probe
-end
-
--- test builds only: in every fight, the times of the hits on the target and of its health
--- changes go into the saved file (db.probeLog), to see which comes first and how far apart
-local function ProbeLog()
-  local f = CreateFrame("Frame")
-  local function add(kind)
-    if not inCombat then return end
-    local log = db.probeLog
-    if type(log) ~= "table" then log = {} db.probeLog = log end
-    if #log >= 4000 then return end
-    log[#log + 1] = string.format("%s %.3f", kind, GetTime())
-  end
-  f:SetScript("OnEvent", function(_, event, u, action)
-    if event == "PLAYER_TARGET_CHANGED" then add("T")
-    elseif event == "PLAYER_REGEN_DISABLED" then add("F")
-    elseif u ~= "target" then return
-    elseif event == "UNIT_COMBAT" then
-      if not IsSecret(action) and action == "WOUND" then add("W") end
-    else
-      add(event == "UNIT_HEALTH" and "H" or "Q")
-    end
-  end)
-  for _, e in ipairs({ "UNIT_COMBAT", "UNIT_HEALTH", "UNIT_HEALTH_FREQUENT" }) do
-    if not pcall(f.RegisterUnitEvent, f, e, "target") then pcall(f.RegisterEvent, f, e) end
-  end
-  pcall(f.RegisterEvent, f, "PLAYER_TARGET_CHANGED")
-  pcall(f.RegisterEvent, f, "PLAYER_REGEN_DISABLED")
-end
--- from the log: for each hit, how long until the next health change (and changes just before it)
-local function ProbeStats()
-  local log = type(db.probeLog) == "table" and db.probeLog or {}
-  local ev = {}
-  for _, l in ipairs(log) do
-    local k, t = l:match("^(%a) ([%d%.]+)$")
-    if k then ev[#ev + 1] = { k, tonumber(t) } end
-  end
-  local d, before, none = {}, 0, 0
-  for i, e in ipairs(ev) do
-    if e[1] == "W" then
-      local found
-      for j = i + 1, #ev do
-        local x = ev[j]
-        if x[1] == "T" or x[2] - e[2] > 1 then break end
-        if x[1] == "H" or x[1] == "Q" then found = x[2] - e[2] break end
-      end
-      if found then d[#d + 1] = found else none = none + 1 end
-      for j = i - 1, 1, -1 do
-        local x = ev[j]
-        if x[1] == "W" or x[1] == "T" or e[2] - x[2] > 0.05 then break end
-        if x[1] == "H" or x[1] == "Q" then before = before + 1 break end
-      end
-    end
-  end
-  table.sort(d)
-  if #d == 0 then Print("probe log: %d lines, no hit with a health change after it", #log) return end
-  Print("probe log: %d lines; %d hits with a health change after them: min %.3f, median %.3f, max %.3f s; %d hits without one; %d hits with a change up to 0.05 s before",
-    #log, #d, d[1], d[math.floor((#d + 1) / 2)], d[#d], none, before)
-end
-
 -- hits: one listener per followed unit, so each track counts the hits on its own unit
 local function Listen(unit, onHit)
   local f = CreateFrame("Frame")
@@ -1745,7 +1605,6 @@ local function OnEvent(_, event, a1)
       Print("%s", L.msgWelcome)
     end
     BuildAll()
-    ProbeLog() -- test builds only
     ready = InitCurves()
     if not ready then Broken() end
     ns.Apply()
@@ -1835,7 +1694,7 @@ end
 SLASH_LASTBREATHFOREVER1 = "/lbf"
 SLASH_LASTBREATHFOREVER2 = "/lastbreath"
 SlashCmdList.LASTBREATHFOREVER = function(msg)
-  msg = string.lower((msg or ""):match("^%s*(.-)%s*$"))
+  msg = string.lower((msg or ""):match("^%s*(.-)%s*$")):gsub("%s+", " ")
   if msg == "lock" then
     ns.SetLocked(true)
   elseif msg == "unlock" then
@@ -1847,29 +1706,18 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
     db.shots = not db.shots or nil
     ns.shotCount = 0
     Print("screenshots %s (every 10 s: bosses, 2+ nameplates with seconds; at most 60)", db.shots and "ON" or "off")
-  elseif msg == "probe log" then
-    ProbeStats()
-    local r = type(db.probeBar) == "table" and db.probeBar or {}
-    Print("probe bar: status bar ok %d%s; width ok %d%s", r.statusBarOk or 0,
-      r.statusBarErr and (", error: " .. r.statusBarErr) or "", r.widthOk or 0, r.widthErr and (", error: " .. r.widthErr) or "")
-  elseif msg == "probe clear" then
-    db.probeLog = nil
-    Print("probe log cleared")
-  elseif msg == "probe" then
-    -- test builds only, not in the help, not saved
-    Probe(not probe)
-    Print("probe %s (target health: before a hit, at the hit, 0.15 s later; a screenshot each, at most 20)", probe and "ON" or "off")
   elseif msg == "selftest" or msg == "selftest stop" then
     if ns.SelfTest then ns.SelfTest(msg == "selftest stop") end
   elseif msg == "check" then
     Print("v%s, %d lines:", ns.VERSION_TEXT, #db.checks)
     for i = math.max(1, #db.checks - 7), #db.checks do DEFAULT_CHAT_FRAME:AddMessage(db.checks[i]) end
     BugLink()
-  elseif msg == "help" or msg == "?" then
+  elseif msg == "" or msg == "config" or msg == "options" or msg == "settings" then
+    if ns.ToggleOptions then ns.ToggleOptions() end
+  else
+    -- "help", "?" and every word that is no command: the list of commands
     for _, k in ipairs({ "help1", "help2", "help3", "help4", "help5", "help6" }) do Print("%s", L[k]) end
     BugLink()
-  elseif ns.ToggleOptions then
-    ns.ToggleOptions()
   end
 end
 

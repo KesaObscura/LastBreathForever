@@ -32,7 +32,7 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
   percent; in a group or on a boss also after about 10 s, because the first seconds of a pull say
   too little. Meanwhile a dim icon shows that the addon is counting.
 - **Joined late?** A target that was already hurt gets its seconds too, a little later: once it
-  has lost some more health.
+  has lost some more health. Only an enemy that is first hit below 20 % of its health gets none.
 - **Follows enemies by their nameplates**, also while they are not your target: take one into
   your target and its seconds are there at once. Bosses and adds alike, also in dungeons.
 - **Time to die on nameplates**: small seconds at every enemy that is being hit, also the

@@ -450,7 +450,10 @@ Build = function()
     function(v) db.target = v; ns.Apply() end)
   showTarget:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, introY)
   control(showTarget)
-  local y, leftRows = Column(LX + IN, rowsY, function() return db end, function() return db.target end, ns.Apply)
+  -- live while anything uses these values: the target's seconds, or a frame that follows them
+  local y, leftRows = Column(LX + IN, rowsY, function() return db end, function()
+    return db.target or (db.focus and db.focusSame) or (db.plates and db.allPlates and db.plateSame)
+  end, ns.Apply)
 
   -- right: the focus. Two switches, then the same rows: the target's values greyed out while
   -- the focus follows them, its own otherwise
@@ -504,12 +507,16 @@ Build = function()
   local plateX = Offset(L.optPlateX, L.tipPlateX, "plateX", ns.PLATE_X)
   control(plateAt.minus, plateAt.plus, plateAt.tipArea, plateY.minus, plateY.plus, plateY.tipArea,
     plateX.minus, plateX.plus, plateX.tipArea)
-  -- the game's own enemy nameplates are off: say so where it matters
+  -- why nothing shows at the nameplates: counting is switched off (the box under the columns),
+  -- or the game's own enemy nameplates are off
   local platesOff = Label(win, L.warnNoPlates, "GameFontNormalSmall")
   platesOff:SetPoint("TOPLEFT", win, "TOPLEFT", PX + IN, py - 2)
   platesOff:SetWidth(COL - 2 * PAD - IN)
   platesOff:SetTextColor(1, 0.65, 0.1)
-  platesOff.Refresh = function() platesOff:SetShown(ns.EnemyPlatesOff()) end
+  platesOff.Refresh = function()
+    platesOff:SetText(db.plates and L.warnNoPlates or L.warnNoCount)
+    platesOff:SetShown(not db.plates or ns.EnemyPlatesOff())
+  end
   registry[#registry + 1] = platesOff
   -- the nameplates can be switched on and off (key V) while the window is open: look twice a second
   local since = 0
@@ -524,8 +531,12 @@ Build = function()
   -- the column lines end here: the rows below span the whole window
   local colBottom = y
 
+  -- under the columns: what is not one frame's own
+  y = y - 4
+  local hg = Header(win, L.optGeneral, W - 2 * PAD)
+  hg:SetPoint("TOPLEFT", win, "TOPLEFT", LX, y)
+  y = y - 30
   -- one mark for all frames: yellow before the red, so one enemy has one colour everywhere
-  y = y - 6
   local warn = Stepper(win, L.optWarn, L.tipWarn,
     function() return db.warn end,
     function(v) db.warn = v end,
@@ -598,10 +609,21 @@ Build = function()
   Tip(reset, L.optResetPos, L.tipResetPos)
   local lock = Button(win, L.optUnlock, 150)
   lock:SetPoint("RIGHT", reset, "LEFT", -8, 0)
-  lock:SetScript("OnClick", function() ns.SetLocked(not db.locked, true) end)
-  Tip(lock, L.optUnlock, L.tipUnlock .. "\n" .. L.msgNoCombat)
+  lock:SetScript("OnClick", function()
+    if db.locked then
+      -- the frames to drag stand where this window is: out of the way (their Settings button
+      -- brings it back)
+      ns.SetLocked(false)
+      if not db.locked then win:Hide() end
+    else
+      ns.SetLocked(true, true)
+    end
+  end)
   lock.Refresh = function()
     lock:SetText(db.locked and L.optUnlock or L.optLock)
+    -- the tooltip says what the button does now
+    if db.locked then Tip(lock, L.optUnlock, L.tipUnlock .. "\n" .. L.msgNoCombat)
+    else Tip(lock, L.optLock, L.tipHudLock) end
     FitWidth(lock, 150)
     -- unlocking hides the seconds: not during a fight (a fight locks the frames anyway)
     lock:SetEnabled(not (db.locked and ns.InCombat and ns.InCombat()))
@@ -610,7 +632,7 @@ Build = function()
   control(lang, langTip, lock, reset)
   win:SetHeight(-(y - 22 - 16))
   win.widgets = { show = show, sameAs = sameAs, lang = lang, lock = lock, reset = reset,
-    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute, showTarget = showTarget,
+    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute, showTarget = showTarget, platesOff = platesOff,
     leftRows = leftRows, rightRows = rightRows }
   ns.optionsWindow = win
 end

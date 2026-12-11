@@ -12,7 +12,7 @@ Last Breath Forever is a time to die addon for WoW Forever: a small frame next t
 
 - **About how many seconds your target has left**, worked out from how fast it has been losing health in this fight. Always "about", never exact: when the damage changes a lot (a burn phase, the group arriving late), the number follows with a delay. In the last part of a fight it is close.
 - **No number is better than a wrong one.** The seconds appear once the target has lost a few percent; in a group or on a boss also after about 10 s, because the first seconds of a pull say too little. Meanwhile a **dim icon** shows that the addon is counting.
-- **Joined late?** A boss you take into your target at 50 %, the next mob of a pull: it gets its seconds too, a little later, once it has lost some more health.
+- **Joined late?** A boss you take into your target at 50 %, the next mob of a pull: it gets its seconds too, a little later, once it has lost some more health. Only an enemy that is first hit below 20 % of its health gets none.
 - **Time to die on nameplates:** small seconds above every enemy that is being hit, also above your target and your focus: see which mob of a pull goes down first and where to put the next cast. The same enemy shows the same number everywhere. Only for the last 30 s by default (up to 1:30), over the left end of the nameplate by default, or right of it, above it or left of it, moved to fit your nameplate addon.
 - **Boss and adds at the same time:** every enemy with a nameplate is counted from its first hit, also while it is not your target. Switch from an add to the boss and back, and the seconds are there at once. Needs the enemy nameplates switched on.
 
@@ -104,7 +104,7 @@ Switch on the enemy nameplates in the game (the settings window says when they a
 
 ### The numbers of a big pull sit on top of each other.
 
-Right of the nameplate (the default for new installs) keeps every number in the row of its own enemy. When the game's nameplates themselves overlap in a big pull, their numbers overlap too: smaller seconds or "Show from: 30 s" help.
+Every number stands at its own enemy's nameplate (by default over the left end of it; "Right" and "Above" are in the settings). When the game's nameplates themselves overlap in a big pull, their numbers overlap too: smaller seconds or "Show from: 30 s" help.
 
 ### Does it need other addons?
 

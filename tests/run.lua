@@ -362,41 +362,6 @@ test("after the fight everything is forgotten", function()
 end)
 
 -- damage over time with a hit every second (as in the game: every loss of health comes with a hit)
-test("probe log (test builds): hits and health changes of the target, timed, in fights only", function()
-  local ns = fresh()
-  M.fire("UNIT_HEALTH", "target")
-  assert(ns.db.probeLog == nil, "nothing out of combat")
-  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
-  for _ = 1, 3 do
-    M.hit() M.tick(0.2, 0) M.fire("UNIT_HEALTH", "target") M.tick(0.8, 0)
-  end
-  local log = ns.db.probeLog
-  assert(log and log[1]:match("^F ") and log[2]:match("^W ") and log[3]:match("^H "), table.concat(log or {}, ","))
-  SlashCmdList.LASTBREATHFOREVER("probe log")
-  assert(M.chat[#M.chat - 1]:find("3 hits with a health change after them: min 0.200, median 0.200"), M.chat[#M.chat - 1])
-  SlashCmdList.LASTBREATHFOREVER("probe clear")
-  assert(ns.db.probeLog == nil)
-end)
-
-test("probe (test builds): target share before a hit, at the hit and 0.15 s later", function()
-  local ns = fresh()
-  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
-  SlashCmdList.LASTBREATHFOREVER("probe")
-  local p = assert(ns.probe, "probe on")
-  local up = p.f.scripts.OnUpdate
-  up(p.f, 0.05)
-  assert(M.reveal(p.before:GetText()):find("100.0"), "before: 100")
-  assert(ns.db.probeBar and ns.db.probeBar.statusBarOk == 1 and ns.db.probeBar.widthOk == 1, "bar probe noted")
-  M.hp = 0.9 M.hit()
-  assert(M.reveal(p.at:GetText()):find("90.0"), "at the hit: 90")
-  assert(M.reveal(p.before:GetText()):find("100.0"), "before stays")
-  up(p.f, 0.1) assert(not p.after:GetText(), "not yet")
-  up(p.f, 0.1) assert(M.reveal(p.after:GetText()):find("90.0"), "0.15 s later")
-  assert(M.shots == 1, "one screenshot")
-  SlashCmdList.LASTBREATHFOREVER("probe")
-  assert(not ns.probe and not M.visible(p.f), "probe off")
-end)
-
 local function hitFor(seconds, rate)
   for _ = 1, seconds do M.hp = M.hp - rate M.hit() M.tick(1, 0) end
 end
@@ -1518,11 +1483,13 @@ test("a count that ends while its seconds are still being worked out: no warning
 end)
 
 local function settingsOf(db)
+  -- every plain value of the settings and of the focus's and the nameplates' own look
   local t = {}
-  for _, k in ipairs({ "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
-                       "allPlates", "plateSame", "warn", "plateAt", "plateY", "plateX", "language" }) do t[k] = tostring(db[k]) end
+  for k, v in pairs(db) do
+    if type(v) ~= "table" and k ~= "selftestBackup" then t[k] = tostring(v) end
+  end
   for _, g in ipairs({ "f", "p" }) do
-    for _, k in ipairs({ "scale", "icon", "tilde", "limit", "urgent", "elite" }) do t[g .. k] = tostring(db[g][k]) end
+    for k, v in pairs(db[g]) do t[g .. "." .. k] = tostring(v) end
   end
   return t
 end
@@ -1624,15 +1591,132 @@ test("/lbf selftest covers every setting: a new setting needs its steps (or a re
     assert(keys[k] or ns.SELFTEST_SKIP[k], "setting '" .. k .. "' is not in /lbf selftest: add steps for it")
   end
   for _, k in ipairs(ns.LOOK) do assert(keys[k], "look '" .. k .. "' is not in /lbf selftest") end
-  local names = {}
-  for _, st in ipairs(ns.SelfTestSteps()) do names[#names + 1] = st.name end
-  local all = table.concat(names, "\n")
-  for _, k in ipairs(ns.SELFTEST_KEYS) do
-    assert(all:find(k, 1, true), "no step changes '" .. k .. "'")
+  -- what the steps really change: each step on a fresh copy of the settings
+  local function copy(t)
+    local c = {}
+    for k, v in pairs(t) do c[k] = type(v) == "table" and copy(v) or v end
+    return c
   end
-  for _, prefix in ipairs({ "target.", "focus.", "plates." }) do
-    for _, k in ipairs(ns.LOOK) do assert(all:find(prefix .. k, 1, true), "no step for " .. prefix .. k) end
+  local base, changed = copy(ns.db), {}
+  for _, st in ipairs(ns.SelfTestSteps()) do
+    local d = copy(base)
+    st.fn(d)
+    for k, v in pairs(d) do if type(v) ~= "table" and base[k] ~= v then changed[k] = true end end
+    for _, g in ipairs({ "f", "p" }) do
+      for k, v in pairs(d[g]) do if base[g][k] ~= v then changed[g .. "." .. k] = true end end
+    end
   end
+  for _, k in ipairs(ns.SELFTEST_KEYS) do assert(changed[k], "no step changes '" .. k .. "'") end
+  for _, g in ipairs({ "f.", "p." }) do
+    for _, k in ipairs(ns.LOOK) do assert(changed[g .. k], "no step changes " .. g .. k) end
+  end
+end)
+
+test("/lbf selftest: not while the frames are unlocked; stop and start at once keeps one pace", function()
+  local ns = fresh()
+  ns.SetLocked(false, true)
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  assert(ns.db.selftestBackup == nil and M.chat[#M.chat]:find("lock the frames first", 1, true), M.chat[#M.chat])
+  ns.SetLocked(true, true)
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  M.tick(1, 0)
+  SlashCmdList.LASTBREATHFOREVER("selftest stop")
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  local t0 = M.now
+  for _ = 1, 400 do
+    if not ns.db.selftestBackup then break end
+    M.tick(1, 0)
+  end
+  assert(ns.db.selftestBackup == nil, "finished")
+  assert(M.now - t0 > #ns.SelfTestSteps() * 0.45, "one chain: " .. (M.now - t0) .. " s")
+end)
+
+test("1.1.0, focus and classes: execute line on the focus; paladins by class, mages not", function()
+  local ns = fresh({ db = { focus = true, execute = 20 } })
+  local f = mob("f")
+  M.focus = f
+  M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 20 do f.hp = f.hp - 0.02 M.hit(f) M.tick(1, 0) end
+  local line
+  for _, c in ipairs(ns.views[2].cells) do
+    if c.textE and M.visible(c.textE) then line = M.reveal(c.textE:GetText()) end
+  end
+  assert(line and line:match("^to 20%%: ~%d+ s$"), "focus execute line: " .. tostring(line))
+  ns = fresh({ setup = function(m) m.playerClass = "PALADIN" end })
+  assert(ns.ExecutePercent(-1) == 20, "paladin")
+  ns = fresh({ setup = function(m) m.playerClass = "MAGE" end })
+  assert(ns.ExecutePercent(-1) == 0, "mage")
+end)
+
+test("1.1.0, show boxes of the focus and the nameplates are their own", function()
+  local ns = fresh({ db = { focus = true, focusSame = false, limit = 0 } })
+  ns.db.f.showSolo, ns.db.f.limit = false, 0
+  ns.db.p.showParty = false
+  ns.Apply()
+  local a = mob("a")
+  M.showPlate(1, a)
+  M.target, M.focus, M.hp = a, a, 1
+  M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 20 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  assert(shown(ns) and plateText(ns, "nameplate1"), "alone: target and nameplate")
+  assert(not M.visible(ns.views[2].hud), "alone: no focus")
+  M.group = 4 M.fire("GROUP_ROSTER_UPDATE")
+  for _ = 1, 3 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  assert(M.visible(ns.views[2].hud), "party: focus")
+  assert(not plateText(ns, "nameplate1"), "party: no nameplate seconds")
+  assert(shown(ns), "party: target")
+end)
+
+test("1.1.0, settings window: the new controls write their settings; the target column stays live for a focus that follows it", function()
+  local ns = fresh({ db = { focus = true } })
+  ns.ToggleOptions()
+  local w = ns.optionsWindow.widgets
+  local function click(cb, v) cb:SetChecked(v) cb.scripts.OnClick(cb) end
+  local rows = w.leftRows
+  click(rows[12], false) assert(ns.db.units == false, "units box")
+  click(rows[15], false) assert(ns.db.showSolo == false, "solo box")
+  click(rows[16], false) assert(ns.db.showParty == false, "party box")
+  click(rows[17], false) assert(ns.db.showRaid == false, "raid box")
+  w.execute.plus.scripts.OnClick(w.execute.plus)
+  assert(ns.db.execute == 0, "execute: by class -> off")
+  for _ = 1, 10 do w.execute.plus.scripts.OnClick(w.execute.plus) end
+  assert(ns.db.execute == 35 and not w.execute.plus:IsEnabled(), "execute: up to 35 %")
+  click(w.showTarget, false)
+  assert(ns.db.target == false and not M.visible(ns.hud), "target's seconds off")
+  assert(rows[12]:IsEnabled(), "the focus follows the target: its column stays live")
+  click(w.sameAs, false)
+  assert(not rows[12]:IsEnabled(), "nothing follows: greyed")
+  click(w.plates, false)
+  assert(ns.db.plates == false and not w.allPlates:IsEnabled(), "counting off: the nameplate column greys")
+  assert(M.visible(w.platesOff) and w.platesOff:GetText() == ns.L.warnNoCount, "the column says what switched it off")
+end)
+
+test("1.1.0, unlock: the window's button closes the window; the buttons to lock show also with the target's seconds off", function()
+  local ns = fresh({ db = { target = false } })
+  ns.ToggleOptions()
+  local win, lock = ns.optionsWindow, ns.optionsWindow.widgets.lock
+  assert(lock.tipTitle == ns.L.optUnlock)
+  lock.scripts.OnClick(lock)
+  assert(not ns.db.locked and not win:IsShown(), "unlocked, window out of the way")
+  assert(M.visible(ns.hud) and M.visible(ns.lockBtn), "the target's place and the Lock button show")
+  assert(lock.tipTitle == ns.L.optLock, "the tooltip follows the label")
+  ns.SetLocked(true, true)
+  assert(not M.visible(ns.hud), "locked: the target's seconds are off again")
+end)
+
+test("1.1.0, /lbf: a word that is no command lists the commands; data of test builds is dropped", function()
+  local ns = fresh({ db = { probeLog = { "x" }, probeBar = { statusBarOk = 1 } } })
+  assert(ns.db.probeLog == nil and ns.db.probeBar == nil)
+  local n = #M.chat
+  SlashCmdList.LASTBREATHFOREVER("unlok")
+  assert(#M.chat > n and not ns.optionsWindow, "help, no window")
+  assert(ns.db.locked)
+  SlashCmdList.LASTBREATHFOREVER("selftest   stop")
+  assert(M.chat[#M.chat]:find("not running", 1, true), M.chat[#M.chat])
+  SlashCmdList.LASTBREATHFOREVER("")
+  assert(ns.optionsWindow and ns.optionsWindow:IsShown(), "/lbf alone opens the settings")
 end)
 
 for _, t in ipairs(tests) do

@@ -4,6 +4,8 @@
 - Hide the target's seconds: untick "Show seconds" in the Target column to keep only the nameplates (and the focus). The target is still counted, so its nameplate shows its seconds.
 - Show: Solo, In a party, In a raid, for the target, the focus and the nameplates each on their own. Any combination; elsewhere they stay hidden.
 - Settings: the three columns start with the same switches on the same lines ("Show seconds", then "Same settings as the target"); "Count every enemy with a nameplate" now stands under the columns, for all of them. Tooltips open beside the settings window.
+- Unlocking from the settings window closes the window, so the frames to drag are not under it; the Lock and Settings buttons are there also while the target's seconds are hidden.
+- `/lbf` with a word that is no command lists the commands.
 - Plain numbers: untick "Show "s" after the seconds" for "6" instead of "6 s" (target, focus and nameplates each on their own). "2:30" and "12 min" stay as they are.
 
 **Last Breath Forever 1.0.2**

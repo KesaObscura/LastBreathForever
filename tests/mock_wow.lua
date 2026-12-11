@@ -15,7 +15,10 @@ function M.secret(v)
 end
 function M.reveal(v) if SECRET[v] ~= nil then return SECRET[v] end return v end
 function issecretvalue(v) return SECRET[v] ~= nil end
-local rawformat = M.rawformat or string.format
+-- the game's own string.format, kept across the reloads of this file (wrapped once, not once more
+-- per reload)
+RAW_STRING_FORMAT = RAW_STRING_FORMAT or string.format
+local rawformat = RAW_STRING_FORMAT
 M.rawformat = rawformat
 string.format = function(fmt, ...)
   local n, a, secret = select("#", ...), { ... }, false
