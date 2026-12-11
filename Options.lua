@@ -571,10 +571,12 @@ Build = function()
   -- the first two columns end here; the nameplate column is longer
   local colBottom = y
 
-  -- what the seconds are: under the first two columns, beside the longer nameplate column
+  -- what the seconds are: at the bottom of the first two columns, level with the last box of
+  -- the longer nameplate column
   y = y - 8
   local note = Label(win, L.optNote, "GameFontDisableSmall")
-  note:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
+  if note.SetJustifyV then note:SetJustifyV("BOTTOM") end
+  note:SetPoint("BOTTOMLEFT", win, "TOPLEFT", LX + IN, math.min(py + 32, y - 24))
   note:SetWidth(2 * COL - 2 * PAD - IN)
   note:SetTextColor(GREY[1] + 0.2, GREY[2] + 0.2, GREY[3] + 0.2)
   local noteH = note.GetStringHeight and note:GetStringHeight() or 0
