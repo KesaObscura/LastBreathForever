@@ -7,7 +7,7 @@ local GOLD, GREY = Skin.GOLD, Skin.GREY
 
 local COL, PAD, ROW = 370, 18, 30   -- three columns: target | focus | nameplates
 local W = 3 * COL
-local VALUE_X = 214 -- where the values of the steppers start, from the label's left edge
+local VALUE_X = 190 -- where the values of the steppers start, from the label's left edge
 local win
 local registry = {} -- everything with a Refresh (made anew with the window)
 local openList    -- the open list of a dropdown: one at a time
@@ -135,10 +135,9 @@ local function Stepper(parent, text, tip, get, set, o, enabledIf)
   local s = {}
   s.label = Label(parent, text .. ":")
   s.minus = ArrowButton(parent, -1)
-  -- a wider value grows to the left: the row ends where the others end
-  s.minus:SetPoint("LEFT", s.label, "LEFT", VALUE_X - math.max(0, (o.width or 72) - 72), 0)
+  s.minus:SetPoint("LEFT", s.label, "LEFT", VALUE_X, 0)
   s.field = CreateFrame("Frame", nil, parent)
-  s.field:SetSize(o.width or 72, 20) -- room for "Izquierda", "Au-dessus"
+  s.field:SetSize(100, 20) -- one width for all: room for "Class: 20 %"
   s.field:SetPoint("LEFT", s.minus, "RIGHT", 4, 0)
   Skin.Field(s.field)
   s.value = Label(s.field, "", "GameFontHighlight")
@@ -414,7 +413,7 @@ Build = function()
         { fmt = function(v)
             if v == -1 then return string.format(L.optExeClass, Pct(ns.ExecutePercent(-1))) end
             return Pct(v)
-          end, next = InList(ns.EXECUTES), width = 100 },
+          end, next = InList(ns.EXECUTES) },
         exeIf or enabledIf)
       at(execute.label)
     else
@@ -436,6 +435,12 @@ Build = function()
     local showLabel = Label(win, L.optShowIn .. ":")
     showLabel:SetPoint("TOPLEFT", win, "TOPLEFT", x, y - 4)
     local showTip = TipArea(win, showLabel, L.optShowIn, L.tipShowIn)
+    showTip.label = showLabel
+    -- the label greys with its boxes
+    registry[#registry + 1] = { Refresh = function()
+      local c = (not enabledIf or enabledIf()) and GOLD or GREY
+      showLabel:SetTextColor(c[1], c[2], c[3])
+    end }
     local shows, widths, need = {}, {}, math.ceil(showLabel:GetStringWidth() or 60) + 6
     for i, key in ipairs({ "showSolo", "showParty", "showRaid" }) do
       local cb = Check(win, L[key], L.tipShowIn, function() return cfg()[key] end,
@@ -563,21 +568,20 @@ Build = function()
     platesOff.Refresh()
   end)
   py = py - 30
-  y = math.min(y, py)
-  -- the column lines end here: the rows below span the whole window
+  -- the first two columns end here; the nameplate column is longer
   local colBottom = y
 
-  -- what the seconds are, across both columns
-  y = y - 4
+  -- what the seconds are: under the first two columns, beside the longer nameplate column
+  y = y - 8
   local note = Label(win, L.optNote, "GameFontDisableSmall")
   note:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
-  note:SetWidth(W - 2 * PAD - IN)
+  note:SetWidth(2 * COL - 2 * PAD - IN)
   note:SetTextColor(GREY[1] + 0.2, GREY[2] + 0.2, GREY[3] + 0.2)
   local noteH = note.GetStringHeight and note:GetStringHeight() or 0
   if type(noteH) ~= "number" or noteH < 24 then noteH = 24 end
-  y = y - noteH - 12
+  y = math.min(y - noteH - 12, py)
 
-  -- the line between the columns, from under the headers down to the footer line
+  -- the lines between the columns: the first ends above the note, the second at the footer line
   local sep = win:CreateTexture(nil, "ARTWORK")
   sep:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
   sep:SetWidth(1)
@@ -587,7 +591,7 @@ Build = function()
   sep2:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
   sep2:SetWidth(1)
   sep2:SetPoint("TOP", win, "TOPLEFT", 2 * COL, top - 22)
-  sep2:SetPoint("BOTTOM", win, "TOPLEFT", 2 * COL, colBottom + 4)
+  sep2:SetPoint("BOTTOM", win, "TOPLEFT", 2 * COL, y + 4)
 
   -- footer across both columns: the language (left), placing the frames (right)
   local fline = win:CreateTexture(nil, "ARTWORK")

@@ -140,6 +140,7 @@ local function new(kind, parent)
   M.frames[#M.frames + 1] = o
   return o
 end
+function methods:SetTextColor(r, g, b) self.textColor = { r, g, b } end
 function methods:SetText(t)
   if t ~= nil and type(t) ~= "string" and SECRET[t] == nil then error("SetText wants a string") end
   self.text = t

@@ -1744,6 +1744,11 @@ test("1.1.0, yellow and execute per frame: old one-for-all values carry over; th
   assert(w.leftRows[19]:IsEnabled() and not w.leftRows[22]:IsEnabled(), "execute greyed, yellow live")
   ns.db.target, ns.db.plateSame = true, false
   ns.RefreshOptions()
+  -- the "Show:" label greys with its boxes; every value field has one width
+  local gold, grey = w.leftRows[14].label.textColor, w.rightRows[14].label.textColor
+  assert(w.leftRows[15]:IsEnabled() and not w.rightRows[15]:IsEnabled(), "target live, focus follows")
+  assert(gold and grey and gold[1] ~= grey[1], "the label of a greyed column is grey")
+  assert(w.leftRows[1].point[4] == w.leftRows[22 - 1].point[4], "one place for the arrows")
   -- counting off: its box stays live under the greyed column
   w.plates.checked = false w.plates.scripts.OnClick(w.plates)
   assert(w.plates:IsEnabled() and not w.plateRows[19]:IsEnabled(), "the box stays live")
