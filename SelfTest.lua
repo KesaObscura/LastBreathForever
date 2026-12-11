@@ -248,6 +248,12 @@ do
     if run or not db or type(db.selftestBackup) ~= "table" then return end
     Restore(db, db.selftestBackup)
     db.selftestBackup = nil
+    -- a backup of an older version: settings it does not know start from the target's
+    for _, g in ipairs({ db.f, db.p }) do
+      for _, k in ipairs(ns.LOOK) do
+        if g[k] == nil then g[k] = db[k] end
+      end
+    end
     pcall(Language, db)
     ns.Print("self-test was cut off: your settings are back.")
   end

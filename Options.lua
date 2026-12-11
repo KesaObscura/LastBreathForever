@@ -135,7 +135,8 @@ local function Stepper(parent, text, tip, get, set, o, enabledIf)
   local s = {}
   s.label = Label(parent, text .. ":")
   s.minus = ArrowButton(parent, -1)
-  s.minus:SetPoint("LEFT", s.label, "LEFT", VALUE_X, 0)
+  -- a wider value grows to the left: the row ends where the others end
+  s.minus:SetPoint("LEFT", s.label, "LEFT", VALUE_X - math.max(0, (o.width or 72) - 72), 0)
   s.field = CreateFrame("Frame", nil, parent)
   s.field:SetSize(o.width or 72, 20) -- room for "Izquierda", "Au-dessus"
   s.field:SetPoint("LEFT", s.minus, "RIGHT", 4, 0)
@@ -364,7 +365,7 @@ Build = function()
 
   -- the five settings of one frame, the same rows in both columns. cfg() = the table they
   -- are read and written; enabledIf() false greys them out
-  local function Column(x, y, cfg, enabledIf, changed, plates)
+  local function Column(x, y, cfg, enabledIf, changed, plates, exeIf)
     local function at(widget, dy)
       widget:SetPoint("TOPLEFT", win, "TOPLEFT", x, y)
       y = y - (dy or ROW)
@@ -414,7 +415,7 @@ Build = function()
             if v == -1 then return string.format(L.optExeClass, Pct(ns.ExecutePercent(-1))) end
             return Pct(v)
           end, next = InList(ns.EXECUTES), width = 100 },
-        enabledIf)
+        exeIf or enabledIf)
       at(execute.label)
     else
       y = y - ROW -- no execute line at the nameplates: the rows below stay level with the other columns
@@ -480,7 +481,9 @@ Build = function()
   -- live while anything uses these values: the target's seconds, or a frame that follows them
   local y, leftRows, warn, execute = Column(LX + IN, rowsY, function() return db end, function()
     return db.target or (db.focus and db.focusSame) or (db.plates and db.allPlates and db.plateSame)
-  end, ns.Apply)
+  end, ns.Apply, nil, function()
+    return db.target or (db.focus and db.focusSame) -- the nameplates have no execute line
+  end)
 
   -- right: the focus. Two switches, then the same rows: the target's values greyed out while
   -- the focus follows them, its own otherwise

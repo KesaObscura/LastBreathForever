@@ -1632,6 +1632,9 @@ test("/lbf selftest: a second start changes nothing; unlocking ends it; its step
     end
   end
   for _, v in ipairs(ns.EXECUTES) do assert(names["target.execute=" .. v] and names["focus.execute=" .. v], "no step execute=" .. v) end
+  for _, v in ipairs(ns.WARNS) do
+    assert(names["target.warn=" .. v] and names["focus.warn=" .. v] and names["plates.warn=" .. v], "no step warn=" .. v)
+  end
   SlashCmdList.LASTBREATHFOREVER("selftest")
   M.tick(2, 0)
   SlashCmdList.LASTBREATHFOREVER("selftest")
@@ -1726,9 +1729,61 @@ test("1.1.0, yellow and execute per frame: old one-for-all values carry over; th
   plus = w.rightRows[22]
   plus.scripts.OnClick(plus)
   assert(ns.db.f.execute == 30 and ns.db.execute == 0, "focus execute alone")
+  -- the same setting on the same line in all three columns (the nameplates skip the execute row)
+  for i = 1, 20 do
+    local a, b, c = w.leftRows[i].point, w.rightRows[i].point, w.plateRows[i].point
+    if a and b and c and type(a[5]) == "number" and type(b[5]) == "number" and type(c[5]) == "number"
+      and a[2] == ns.optionsWindow then
+      assert(a[5] == b[5] and a[5] == c[5], "row " .. i .. " not level: " .. a[5] .. " " .. b[5] .. " " .. c[5])
+    end
+  end
+  assert(w.leftRows[10].point[5] == w.plateRows[10].point[5], "the icon row is level")
+  -- only the nameplates follow the target: its execute row is greyed, the yellow one live
+  ns.db.target, ns.db.focus, ns.db.plates, ns.db.allPlates, ns.db.plateSame = false, false, true, true, true
+  ns.RefreshOptions()
+  assert(w.leftRows[19]:IsEnabled() and not w.leftRows[22]:IsEnabled(), "execute greyed, yellow live")
+  ns.db.target, ns.db.plateSame = true, false
+  ns.RefreshOptions()
   -- counting off: its box stays live under the greyed column
   w.plates.checked = false w.plates.scripts.OnClick(w.plates)
   assert(w.plates:IsEnabled() and not w.plateRows[19]:IsEnabled(), "the box stays live")
+end)
+
+test("1.1.0, yellow per frame: the target yellow, the focus and the nameplate with theirs off stay white", function()
+  local ns = fresh({ db = { focus = true, focusSame = false, limit = 0, warn = 30 } })
+  ns.db.f.warn, ns.db.f.limit, ns.db.p.warn, ns.db.p.limit = 0, 0, 0, 90
+  ns.Apply()
+  local a = mob("a")
+  M.showPlate(1, a)
+  M.target, M.focus, M.hp = a, a, 1
+  M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 35 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end -- about 15 s left
+  local function yellow(view)
+    local seen, any = false, false
+    for _, c in ipairs(view.cells) do
+      if M.visible(c.textW) then seen = true end
+      if M.visible(c.textN) or M.visible(c.textW) or M.visible(c.textU) then any = true end
+    end
+    return seen, any
+  end
+  local y1, s1 = yellow(ns.views[1])
+  local y2, s2 = yellow(ns.views[2])
+  assert(s1 and y1, "target: yellow")
+  assert(s2 and not y2, "focus: white")
+  local y3, s3 = yellow(ns.plateViews.nameplate1)
+  assert(s3 and not y3, "nameplate: white")
+end)
+
+test("/lbf selftest: a backup of an older version comes back with every setting the frames need", function()
+  local old = { scale = 2, icon = true, tilde = true, limit = 300, urgent = 10, elite = false }
+  local ns = fresh({ db = { warn = 45, execute = 30,
+    selftestBackup = { warn = 45, execute = 30, f = old, p = { scale = 0.8, icon = false, tilde = false, limit = 30, urgent = 10, elite = false } } } })
+  if ns.db.selftestBackup then ns.SelfTestRecover() end
+  assert(ns.db.selftestBackup == nil, "restored")
+  assert(ns.db.f.warn == 45 and ns.db.p.warn == 45 and ns.db.f.execute == 30, "filled from the target's")
+  ns.ToggleOptions()
+  assert(ns.optionsWindow:IsShown(), "the window opens")
 end)
 
 test("1.1.0, show boxes of the focus and the nameplates are their own", function()
