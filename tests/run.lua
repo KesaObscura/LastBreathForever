@@ -342,8 +342,9 @@ test("open world: a target met again in the same fight keeps its count", functio
   M.fire("PLAYER_TARGET_CHANGED")
   M.tick(0.2, 0)
   assert(shown(ns), "back on the first target: its seconds are back at once")
-  -- solo: counted from the last hit (6 s after the first, 2.2 s ago), half a gap added
-  near(seconds(ns), 6 * 0.7 / 0.3 - 2.2 + 0.5, 1.5, "seconds from the old count")
+  -- solo: counted from the last hit (6 s after the first); the next hit is late, so the
+  -- seconds stand still one gap after the last hit, half a gap added
+  near(seconds(ns), 6 * 0.7 / 0.3 - 1 + 0.5, 1.5, "seconds from the old count")
 end)
 
 test("dungeon: targets cannot be told apart, so a target met again starts anew", function()
@@ -786,7 +787,7 @@ test("/lbf log: off by default; on, it writes hits, counts and rounds, no names;
   for _, c in ipairs({ "T", "f", "h", "c", "w", "C+" }) do assert(seen[c], "no line " .. c) end
   local cline
   for _, l in ipairs(ns.db.logLines) do if l:find(" c ", 1, true) then cline = l end end
-  assert(cline:find("^[%d.]+ c %d+ t T=[%d.]+ shift=[%-%d.]+ gap=[%d.]+ hits=%d+ %a+$"), "round line: " .. cline)
+  assert(cline:find("^[%d.]+ c %d+ t T=[%d.]+ shift=[%-%d.]+ gap=[%d.]+ hits=%d+ paused=[%d.]+ %a+$"), "round line: " .. cline)
   -- a new target ends the old count
   local z = boss()
   z.guid = "z"
@@ -999,10 +1000,9 @@ test("group: the number waits for 10 s and 3 %, or 20 % lost", function()
   assert(not shown(ns) and waiting(ns), "group, 6 % lost after 6 s: wait")
   for _ = 1, 5 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end     -- 89 % after 11 s
   assert(shown(ns), "after 10 s and 3 %: shown")
-  -- group trash: the first 3 s of the pull are not counted (the tank alone): steady damage
-  -- from the first hit reads low early on: T = 11 s + one gap, (12 - 3) * 0.89 / 0.11 = 73
-  -- (the old count: 97; the truth: 89)
-  near(seconds(ns), 73, 3, "1 % per second, first 3 s not counted")
+  -- group trash dies faster at its end than at its start (the group turns to it): 0.6 of the
+  -- time counts. T = 11 s + one gap, 0.6 * 12 * 0.89 / 0.11 = 58 (an even rate would give 97)
+  near(seconds(ns), 58, 3, "1 % per second, group trash")
   -- a quick boss: 20 % in 5 s shows at once
   local ns2 = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
@@ -1091,7 +1091,7 @@ test("nameplates: the boss is counted while an add is the target; its seconds at
   M.fire("PLAYER_TARGET_CHANGED")
   M.tick(0.2, 0)
   assert(shown(ns), "the boss's seconds at once, from its nameplate's count")
-  near(seconds(ns), 30, 4, "boss")
+  near(seconds(ns), 19, 3, "boss") -- no encounter: group trash, 0.6 * 21 * 0.6 / 0.4
   -- and back to the add (20 % left): its seconds at once too, also in a dungeon
   M.target, M.hp = add, add.hp
   M.fire("PLAYER_TARGET_CHANGED")

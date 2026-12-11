@@ -13,7 +13,10 @@ local Skin = ns.Skin
 local TICK = 0.2
 local MIN_HITS = 3         -- hits on the target before an estimate shows
 local MIN_TIME = 2         -- seconds since the first hit before an estimate shows
-local TRASH_EARLY = 3      -- group trash: seconds of the pull not counted (the tank alone)
+local EARLY = 3            -- a boss fight: seconds of the pull not counted (the tank alone)
+local EARLY_SHARE = 0.6    -- ... at most this share of the time is left; group trash: always this share
+local PAUSE = 4            -- no hit for this long (and four times the usual gap): the time stands still
+local HEALTH_LAG = 0.4     -- solo: the health follows a hit; the hit counts once it did, at the latest after this
 local FULL = 0.90          -- a target taken out of combat counts as full from here up
 local STEP = 0.025         -- other targets: bands of this width, each with its own estimate
 local LOWEST = 0.20        -- a target first hit below this share gets no estimate
@@ -391,7 +394,7 @@ local encounter       -- the id of the running boss encounter, or nil
 local trackIds = 0
 local function NewTrack(unit)
   trackIds = trackIds + 1
-  local t = { id = trackIds, unit = unit, gates = {}, hits = 0, used = 0, maxHits = 0, asked = 0, failed = 0, bands = FIGHTING }
+  local t = { id = trackIds, unit = unit, gates = {}, hits = 0, used = 0, maxHits = 0, asked = 0, failed = 0, paused = 0, prevPaused = 0, bands = FIGHTING }
   for k = 1, #BANDS do
     local g = CreateFrame("Frame", nil, root)
     g:SetAlpha(0)
@@ -409,10 +412,13 @@ local function Fighting(unit)
   return r
 end
 
+local healthAt = {} -- [unit]: when the game last said its health changed
+
 -- a new count for the unit now in this track
 local function Clear(t, why)
   if t.hit then Log("x", t.id, why) end -- a count ends, and what ended it
   t.guid, t.hit, t.lastHit, t.hits = nil, nil, nil, 0
+  t.paused, t.prevHit, t.prevPaused = 0, nil, 0
   for _, g in ipairs(t.gates) do g:SetAlpha(0) end
   -- only a unit known to be out of combat may count as full (when the game does not say:
   -- the narrow bands, which cost at most 1.25 % on a full one)
@@ -422,6 +428,13 @@ end
 local function Hit(t)
   if not t then return end
   local now = GetTime()
+  if t.hit then
+    -- a pause before this hit (crowd control, a boss out of reach, everyone on another enemy)
+    -- is no part of the time the health was lost in: all but one usual gap of it is taken out
+    local gap = t.hits > 1 and (t.lastHit - t.hit - t.paused) / (t.hits - 1) or 0
+    t.prevHit, t.prevPaused = t.lastHit, t.paused
+    if now - t.lastHit > math.max(PAUSE, 4 * gap) then t.paused = t.paused + (now - t.lastHit - gap) end
+  end
   t.hits = t.hits + 1
   if t.hits > t.maxHits then t.maxHits = t.hits end
   t.lastHit = now
@@ -1437,30 +1450,42 @@ local function Work(clock, t0)
     end
     if ncs > 0 and qk == 0 then
       -- the first hit already took its share of health but no time: count one average gap
-      -- between hits before it
+      -- between hits before it. Pauses are no part of the time
       local now = GetTime()
-      local gap = (t.lastHit - t.hit) / (t.hits - 1)
-      local T = now - t.hit + gap
       local unit = t.unit
-      local u = now - t.lastHit
-      if not Grouped() and t.lastHit - t.hit >= MIN_TIME and u <= 3 * gap then
+      local solo = not Grouped()
+      local last, hits, paused = t.lastHit, t.hits, t.paused
+      if solo and hits >= 3 and now - last < HEALTH_LAG and (healthAt[unit] or 0) < last then
+        -- solo: the health follows the hit a moment later; until then the hit is not counted
+        last, hits, paused = t.prevHit, hits - 1, t.prevPaused
+      end
+      local gap = (last - t.hit - paused) / (hits - 1)
+      local u = now - last
+      local T = last - t.hit - paused + gap -- at the last hit
+      if solo and last - t.hit - paused >= MIN_TIME then
         -- solo: hits come slowly and the health only moves on a hit, so count from the last
-        -- hit and go on counting down between hits (instead of going up until the next one).
-        -- Only while the hits keep coming at their pace: a burst at the start, or an enemy
-        -- no longer hit (focus, crowd control) is counted from the first hit as in a group
-        j.T, j.shift = T - u, u - gap / 2
-      elseif Grouped() and not Boss(unit) then
-        -- group trash: the first seconds of a pull (the tank alone) say too little
-        j.T, j.shift = math.max(T - TRASH_EARLY, 0.6 * T), 0
+        -- hit and go on counting down between hits (instead of going up until the next one);
+        -- when the next hit is late the seconds stand still
+        j.T, j.shift = T, math.min(u, gap) - gap / 2
       else
-        j.T, j.shift = T, 0
+        -- the time runs on between hits, but stands still in a pause
+        if u <= math.max(PAUSE, 4 * gap) then T = T + u else T = T + gap end
+        if solo then
+          j.T, j.shift = T, 0
+        elseif Boss(unit) then
+          -- the first seconds of a pull (the tank alone) say too little
+          j.T, j.shift = math.max(T - EARLY, EARLY_SHARE * T), 0
+        else
+          -- group trash dies faster at its end than at its start (the group turns to it)
+          j.T, j.shift = EARLY_SHARE * T, 0
+        end
       end
       if logOn and not j.plate then
         -- what the seconds of the target's and the focus's frame are worked out from
         pcall(function()
           local who = ""
           for i = 1, ncs do who = who .. (cs[i] == views[1] and "t" or cs[i] == views[2] and "f" or "p") end
-          Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d", j.T, j.shift, gap, t.hits),
+          Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d paused=%.2f", j.T, j.shift, gap, hits, paused),
             Boss(unit) and "boss" or Grouped() and "group" or "solo")
         end)
       end
@@ -1745,10 +1770,13 @@ local function OnEvent(_, event, a1)
           and action == "WOUND" then PlateHit(u) end
     end)
     pcall(pf.RegisterEvent, pf, "UNIT_COMBAT")
-    -- for the log: when the game says the target's or the focus's health changed (the time only)
+    -- when the game says the target's or the focus's health changed (the time only)
     local hf = CreateFrame("Frame")
     hf:SetScript("OnEvent", function(_, _, u)
-      if logOn and (u == "target" or u == "focus") then LogHit(u == "target" and "ut" or "uf", GetTime()) end
+      if u == "target" or u == "focus" then
+        healthAt[u] = GetTime()
+        if logOn then LogHit(u == "target" and "ut" or "uf", healthAt[u]) end
+      end
     end)
     if not pcall(hf.RegisterUnitEvent, hf, "UNIT_HEALTH", "target", "focus") then pcall(hf.RegisterEvent, hf, "UNIT_HEALTH") end
     if ns.InitOptions then ns.InitOptions() end
