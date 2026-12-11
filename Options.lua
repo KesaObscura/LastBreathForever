@@ -409,7 +409,7 @@ Build = function()
       local function Pct(v) return v == 0 and L.optOff or (v .. " %") end
       execute = Stepper(win, L.optExe, L.tipExe,
         function() return cfg().execute end,
-        function(v) cfg().execute = v end,
+        function(v) cfg().execute = v; changed() end,
         { fmt = function(v)
             if v == -1 then return string.format(L.optExeClass, Pct(ns.ExecutePercent(-1))) end
             return Pct(v)
@@ -568,8 +568,6 @@ Build = function()
     platesOff.Refresh()
   end)
   py = py - 30
-  -- the first two columns end here; the nameplate column is longer
-  local colBottom = y
 
   -- what the seconds are: at the bottom of the first two columns, level with the last box of
   -- the longer nameplate column
@@ -579,16 +577,20 @@ Build = function()
   note:SetPoint("BOTTOMLEFT", win, "TOPLEFT", LX + IN, math.min(py + 32, y - 24))
   note:SetWidth(2 * COL - 2 * PAD - IN)
   note:SetTextColor(GREY[1] + 0.2, GREY[2] + 0.2, GREY[3] + 0.2)
-  local noteH = note.GetStringHeight and note:GetStringHeight() or 0
-  if type(noteH) ~= "number" or noteH < 24 then noteH = 24 end
-  y = math.min(y - noteH - 12, py)
+  -- a line over the note, as wide as the two columns
+  local nline = win:CreateTexture(nil, "ARTWORK")
+  nline:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
+  nline:SetHeight(1)
+  nline:SetPoint("BOTTOMLEFT", note, "TOPLEFT", -IN, 8)
+  nline:SetPoint("BOTTOMRIGHT", note, "TOPRIGHT", 0, 8)
+  y = py
 
-  -- the lines between the columns: the first ends above the note, the second at the footer line
+  -- the lines between the columns: the first ends at the line over the note, the second at the footer line
   local sep = win:CreateTexture(nil, "ARTWORK")
   sep:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
   sep:SetWidth(1)
   sep:SetPoint("TOP", win, "TOPLEFT", COL, top - 22)
-  sep:SetPoint("BOTTOM", win, "TOPLEFT", COL, colBottom + 4)
+  sep:SetPoint("BOTTOM", nline, "TOP", 0, 4) -- the middle of that line is the column edge
   local sep2 = win:CreateTexture(nil, "ARTWORK")
   sep2:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
   sep2:SetWidth(1)

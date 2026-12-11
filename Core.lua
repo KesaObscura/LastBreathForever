@@ -790,6 +790,12 @@ local function BuildView(unit, pointKey, defaultY, label, plateView)
   v.sampleIcon:SetSize(26, 26)
   v.sampleIcon:SetPoint("LEFT", hud, "LEFT", 3, 0)
   v.sampleIcon:SetTexture(Skin.LOGO)
+  if not plateView then
+    -- where the execute line will stand, while it is switched on for this frame
+    v.sampleE = v.plate:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    v.sampleE:SetPoint("TOPLEFT", hud, "BOTTOMLEFT", 3, -1)
+    v.sampleE:SetTextColor(1, 0.82, 0.55)
+  end
   -- the seconds of each band; the opacity of a cell follows "Show from", set anew by the
   -- game on every update
   for k = 1, #BANDS do
@@ -929,6 +935,19 @@ ApplyView = function(v)
     v.sample:ClearAllPoints()
     v.sample:SetPoint(point, v.hud, point, x, 0)
     v.sample:SetText(string.format(Fmt(L.fmtSec, cfg), 12))
+    if v.sampleE then
+      local pct = ExecutePercent(cfg.execute)
+      v.sampleE:SetShown(pct > 0)
+      if pct > 0 then v.sampleE:SetText(string.format(ExeFmt(pct, cfg), 8)) end
+      if v.unit == "target" and lockBtn then
+        -- the buttons under the target's place make room for the line
+        local dy = pct > 0 and -(7 + 12 * (cfg.scale or 1)) or -5
+        lockBtn:ClearAllPoints()
+        lockBtn:SetPoint("TOPRIGHT", v.hud, "BOTTOM", -2, dy)
+        setBtn:ClearAllPoints()
+        setBtn:SetPoint("TOPLEFT", v.hud, "BOTTOM", 2, dy)
+      end
+    end
     for _, c in ipairs(v.cells) do
       -- the seconds sit inside a track's frames, not inside the frame on screen: they get
       -- the frame's size themselves

@@ -1796,6 +1796,27 @@ test("/lbf selftest: a backup of an older version comes back with every setting 
   assert(ns.optionsWindow:IsShown(), "the window opens")
 end)
 
+test("1.1.0, unlocked: the sample shows where the execute line will stand; the buttons make room", function()
+  local ns = fresh({ db = { focus = true, focusSame = false, execute = 20 } })
+  ns.db.f.execute = 0
+  ns.SetLocked(false)
+  local t, f = ns.views[1], ns.views[2]
+  assert(M.visible(t.sampleE) and M.reveal(t.sampleE:GetText()) == "to 20%: ~8 s", "target sample: " .. tostring(t.sampleE:GetText()))
+  assert(not M.visible(f.sampleE), "focus: off, no sample line")
+  local low = ns.lockBtn.point[5]
+  assert(low < -5, "the buttons stand under the line: " .. low)
+  ns.db.execute = 0
+  ns.Apply()
+  assert(not M.visible(t.sampleE) and ns.lockBtn.point[5] == -5, "off: no line, the buttons back up")
+  -- stepping the setting in the window moves the sample at once
+  ns.ToggleOptions(true)
+  local plus = ns.optionsWindow.widgets.execute.plus
+  plus.scripts.OnClick(plus)
+  assert(ns.db.execute == 10 and M.visible(t.sampleE) and M.reveal(t.sampleE:GetText()) == "to 10%: ~8 s", "follows the stepper")
+  ns.SetLocked(true)
+  assert(not M.visible(t.sampleE), "locked: no sample")
+end)
+
 test("1.1.0, show boxes of the focus and the nameplates are their own", function()
   local ns = fresh({ db = { focus = true, focusSame = false, limit = 0 } })
   ns.db.f.showSolo, ns.db.f.limit = false, 0
