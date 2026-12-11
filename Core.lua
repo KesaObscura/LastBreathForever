@@ -88,17 +88,17 @@ local hb, nhb = {}, 0 -- hits and health updates since the last line, written as
 local function Log(code, ...)
   if not logOn then return end
   local lines = db.logLines
+  if #lines >= LOG_MAX then
+    logOn, db.log, nhb = false, nil, 0
+    Print(ns.L.msgLogFull, #lines)
+    return
+  end
   if nhb > 0 then
     local n = nhb
     nhb = 0
     lines[#lines + 1] = string.format("%.2f h %s", GetTime(), table.concat(hb, " ", 1, n))
   end
   if not code then return end
-  if #lines >= LOG_MAX then
-    logOn, db.log = false, nil
-    Print(ns.L.msgLogFull, #lines)
-    return
-  end
   local line = string.format("%.2f %s", GetTime(), code)
   for i = 1, select("#", ...) do line = line .. " " .. tostring((select(i, ...))) end
   lines[#lines + 1] = line
@@ -108,16 +108,10 @@ local function LogHit(what, now)
   nhb = nhb + 1
   hb[nhb] = string.format("%s@%.2f", what, now)
 end
--- the first line of a stretch: version, class, level, languages, the clock on the wall, settings
-local function LogHeader(why)
+-- the settings, written when they are not the ones last written
+local logSet
+local function LogSettings()
   if not logOn then return end
-  local function try(f, ...)
-    if type(f) ~= "function" then return "?" end
-    local ok, a, b = pcall(f, ...)
-    if not ok then return "?" end
-    return a, b
-  end
-  local _, class = try(UnitClass, "player")
   local set = {}
   for _, k in ipairs({ "target", "focus", "focusSame", "plates", "allPlates", "plateSame", "plateAt", "locked" }) do
     set[#set + 1] = k .. "=" .. tostring(db[k])
@@ -126,10 +120,31 @@ local function LogHeader(why)
     local c = name == "t" and db or db[name]
     for _, k in ipairs(ns.LOOK) do set[#set + 1] = name .. "." .. k .. "=" .. tostring(c and c[k]) end
   end
-  Log("on", why, "v=" .. tostring(ns.VERSION), "build=" .. tostring(ns.BUILD), "class=" .. tostring(class),
-    "level=" .. tostring(try(UnitLevel, "player")), "game=" .. tostring(try(GetLocale)), "lang=" .. tostring(db.language),
-    "wall=" .. tostring(try(date, "%H:%M:%S")), "epoch=" .. tostring(try(time)),
-    "group=" .. tostring(try(GetNumGroupMembers)), table.concat(set, " "))
+  local now = table.concat(set, " ")
+  if now == logSet then return end
+  logSet = now
+  Log("set", now)
+end
+-- the first lines of a stretch: version, class, level, languages, the clock on the wall, settings
+local function LogHeader(why)
+  if not logOn then return end
+  -- a plain string or number, else "?"
+  local function try(f, ...)
+    if type(f) ~= "function" then return "?" end
+    local ok, a, b = pcall(f, ...)
+    if not ok then return "?" end
+    if b ~= nil then a = b end
+    if issecretvalue and issecretvalue(a) then return "?" end
+    if type(a) ~= "string" and type(a) ~= "number" then return "?" end
+    return a
+  end
+  pcall(function()
+    Log("on", why, "v=" .. tostring(ns.VERSION), "build=" .. (ns.BUILD or "-"), "class=" .. try(UnitClass, "player"),
+      "level=" .. try(UnitLevel, "player"), "game=" .. try(GetLocale), "lang=" .. tostring(db.language),
+      "wall=" .. try(date, "%H:%M:%S"), "epoch=" .. try(time), "group=" .. try(GetNumGroupMembers))
+    logSet = nil
+    LogSettings()
+  end)
 end
 
 ------------------------------------------------------------------------
@@ -395,8 +410,8 @@ local function Fighting(unit)
 end
 
 -- a new count for the unit now in this track
-local function Clear(t)
-  if t.hit then Log("x", t.id) end -- a count ends
+local function Clear(t, why)
+  if t.hit then Log("x", t.id, why) end -- a count ends, and what ended it
   t.guid, t.hit, t.lastHit, t.hits = nil, nil, nil, 0
   for _, g in ipairs(t.gates) do g:SetAlpha(0) end
   -- only a unit known to be out of combat may count as full (when the game does not say:
@@ -413,15 +428,17 @@ local function Hit(t)
   if not t.hit then
     t.hit = now
     -- the game marks, once, the band this unit is in now; all other bands stay invisible
+    local marked = true
     for _, k in ipairs(t.bands) do
       if not Opacity(t.gates[k], t.unit, bandCurves[k]) then
         for _, x in ipairs(t.gates) do x:SetAlpha(0) end
         t.failed = t.failed + 1
+        marked = false
         break
       end
     end
-    -- a count begins: its unit, and whether it may count as full
-    Log("f", t.id, t.unit, t.bands == FRESH and "full" or "hurt")
+    -- a count begins: its unit, whether it may count as full, and whether its band was found
+    Log("f", t.id, t.unit, t.bands == FRESH and "full" or "hurt", marked and "ok" or "fail")
   else
     LogHit(t.id, now)
   end
@@ -483,7 +500,7 @@ local function TargetChanged()
   end
   if not cur then
     best.unit = "target"
-    Clear(best)
+    Clear(best, "slot")
     best.guid = guid
     cur = best
   end
@@ -493,7 +510,7 @@ local function TargetChanged()
 end
 
 local function FocusChanged()
-  Clear(focusTrack)
+  Clear(focusTrack, "focus")
   Log("F", Hostile("focus") and focusTrack.id or "-")
 end
 
@@ -510,7 +527,7 @@ end
 
 -- a nameplate track that is free again
 local function Release(t)
-  Clear(t)
+  Clear(t, "plate")
   t.orphan = nil
   platePool[#platePool + 1] = t
 end
@@ -581,7 +598,7 @@ local function PlateAdded(token)
     t = NewTrack(token)
   end
   t.unit = token
-  Clear(t)
+  Clear(t, "plate")
   plateTracks[token] = t
   plateStat.seen = plateStat.seen + 1
   Log("P+", token, t.id)
@@ -615,10 +632,10 @@ local function PlateHit(token)
 end
 
 local function ForgetAll()
-  for _, t in ipairs(targetSlots) do Clear(t) t.used = 0 end
-  for _, t in pairs(plateTracks) do Clear(t) end
+  for _, t in ipairs(targetSlots) do Clear(t, "all") t.used = 0 end
+  for _, t in pairs(plateTracks) do Clear(t, "all") end
   for unit in pairs(platesOf) do DropOrphan(unit) end
-  Clear(focusTrack)
+  Clear(focusTrack, "all")
   useCount = 0
   cur = nil
 end
@@ -630,11 +647,11 @@ local function FightEnded()
     return t.hit and Bool(UnitAffectingCombat, t.unit) ~= true
   end
   for _, t in ipairs(targetSlots) do
-    if t ~= cur then Clear(t) t.used = 0 elseif done(t) then Clear(t) end
+    if t ~= cur then Clear(t, "end") t.used = 0 elseif done(t) then Clear(t, "end") end
   end
-  for _, t in pairs(plateTracks) do if done(t) then Clear(t) end end
+  for _, t in pairs(plateTracks) do if done(t) then Clear(t, "end") end end
   for unit, t in pairs(platesOf) do if t.orphan and done(t) then DropOrphan(unit) end end
-  if done(focusTrack) then Clear(focusTrack) end
+  if done(focusTrack) then Clear(focusTrack, "end") end
 end
 
 -- an enemy that reset (evade) while the player fights on: out of combat and no hit for a while
@@ -643,9 +660,9 @@ local function Evaded(t, now)
 end
 local function ForgetEvaded()
   local now = GetTime()
-  if Evaded(cur, now) then Clear(cur) plateStat.reset = plateStat.reset + 1 end
-  if Evaded(focusTrack, now) then Clear(focusTrack) end
-  for _, t in pairs(plateTracks) do if Evaded(t, now) then Clear(t) end end
+  if Evaded(cur, now) then Clear(cur, "evade") plateStat.reset = plateStat.reset + 1 end
+  if Evaded(focusTrack, now) then Clear(focusTrack, "evade") end
+  for _, t in pairs(plateTracks) do if Evaded(t, now) then Clear(t, "evade") end end
   -- a count kept for the target or focus while its nameplate is away: evaded, it is let go too
   for unit, t in pairs(platesOf) do
     if t.orphan and Evaded(t, now) then DropOrphan(unit) end
@@ -1148,11 +1165,12 @@ local function Later(region, method, value, view, track, hit)
   p[1], p[2], p[3], p[4], p[5], p[6] = region, method, value, view, track, hit
 end
 local function Flush()
-  local bad = false
+  local bad, ids = false, logOn and "" or nil
   for i = 1, np do
     local p = pending[i]
     local r, v = p[1], p[4]
     if v then
+      if ids then ids = ids .. tostring(p[5].id) .. "," end
       -- a frame is shown only while its view still shows the count it was worked out for
       local t = p[5]
       if v.track == t and t.hit == p[6] then r:Show() end
@@ -1161,7 +1179,7 @@ local function Flush()
     end
     for k = 1, 6 do p[k] = nil end
   end
-  if np > 0 then Log("w", np) end -- the numbers of this round are on screen
+  if np > 0 then Log("w", np, ids) end -- the numbers of this round are on screen
   np = 0
   if bad then Broken() end
 end
@@ -1439,10 +1457,12 @@ local function Work(clock, t0)
       end
       if logOn and not j.plate then
         -- what the seconds of the target's and the focus's frame are worked out from
-        local who = ""
-        for i = 1, ncs do who = who .. (cs[i] == views[1] and "t" or cs[i] == views[2] and "f" or "p") end
-        Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d", j.T, j.shift, gap, t.hits),
-          Boss(unit) and "boss" or Grouped() and "group" or "solo")
+        pcall(function()
+          local who = ""
+          for i = 1, ncs do who = who .. (cs[i] == views[1] and "t" or cs[i] == views[2] and "f" or "p") end
+          Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d", j.T, j.shift, gap, t.hits),
+            Boss(unit) and "boss" or Grouped() and "group" or "solo")
+        end)
       end
       shift = j.shift
       for i = 1, #SECONDS do
@@ -1655,6 +1675,7 @@ ev:SetScript("OnUpdate", function(_, elapsed)
     ok, err = pcall(Update)
     pcall(RateStep)
     Log() -- the hits of this tick, as one line
+    LogSettings()
   end
   if ok and qi <= nJobs then
     ok, err = pcall(Work, clock, t0)
@@ -1786,10 +1807,10 @@ local function OnEvent(_, event, a1)
     encounter = (Bool(IsEncounterInProgress) == true) and (encounter or 0) or nil
     inCombat = Bool(InCombatLockdown) == true
     if inCombat and not db.locked then ns.SetLocked(true, true) end
-    LogHeader("world")
     ForgetAll()
     TargetChanged()
     ns.Apply()
+    LogHeader("world")
     if not inCombat then Prebuild() end
   end
 end

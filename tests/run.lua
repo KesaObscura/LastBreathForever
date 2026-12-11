@@ -756,20 +756,32 @@ test("/lbf log: off by default; on, it writes hits, counts and rounds, no names;
     M.combat = true M.fire("PLAYER_REGEN_DISABLED")
     fight(12, 0.01)
   end
-  run("a")
+  run("Creature-0-1-2-3-4567-00000AAAAA")
   assert(#ns.db.logLines == 0 and ns.db.log == nil, "off by default: nothing written")
+  M.group = M.secret(5) -- a group size the game keeps to itself: "?" in the header
   local n = #M.chat
   SlashCmdList.LASTBREATHFOREVER("log on")
-  assert(ns.db.log == true and #M.chat == n + 1 and M.chat[#M.chat]:find(ns.L.msgLogOn:format(1), 1, true), "on, said so")
+  assert(ns.db.log == true and #M.chat == n + 1 and M.chat[#M.chat]:find(ns.L.msgLogOn:format(2), 1, true), "on, said so")
   assert(ns.db.logLines[1]:find("^[%d.]+ on on v=" .. ns.VERSION:gsub("%.", "%%.") .. " "), "header: " .. ns.db.logLines[1])
-  assert(ns.db.logLines[1]:find("class=" .. tostring(M.playerClass), 1, true) and ns.db.logLines[1]:find("t.execute=", 1, true), "class and settings in the header")
-  run("b")
+  assert(ns.db.logLines[1]:find("class=" .. tostring(M.playerClass), 1, true) and ns.db.logLines[1]:find(" group=?", 1, true), "class in the header, a hidden group size as ?")
+  assert(ns.db.logLines[2]:find("^[%d.]+ set target=") and ns.db.logLines[2]:find("t.execute=", 1, true), "settings: " .. ns.db.logLines[2])
+  M.group = 0
+  run("Creature-0-1-2-3-4567-00000BBBBB")
+  -- a changed setting is written again
+  local before = #ns.db.logLines
+  ns.db.urgent = ns.db.urgent == 10 and 15 or 10
+  M.tick(1, 0)
+  local again
+  for i = before + 1, #ns.db.logLines do if ns.db.logLines[i]:find(" set target=", 1, true) then again = ns.db.logLines[i] end end
+  assert(again and again:find("t.urgent=" .. ns.db.urgent, 1, true), "a changed setting is written")
   local seen = {}
   for _, l in ipairs(ns.db.logLines) do
     local code = l:match("^[%d.]+ (%S+)")
     assert(code, "a line without time and letter: " .. l)
     seen[code] = (seen[code] or 0) + 1
-    assert(not l:find("Boss", 1, true) and not l:find("secret", 1, true) and not l:find("table:", 1, true), "a name or a hidden value: " .. l)
+    for _, bad in ipairs({ "Namebearer", "Creature", "AAAAA", "BBBBB", "secret", "table:", "userdata", "nil" }) do
+      assert(not l:find(bad, 1, true), "a name or a hidden value (" .. bad .. "): " .. l)
+    end
   end
   for _, c in ipairs({ "T", "f", "h", "c", "w", "C+" }) do assert(seen[c], "no line " .. c) end
   local cline
@@ -779,10 +791,20 @@ test("/lbf log: off by default; on, it writes hits, counts and rounds, no names;
   local z = boss()
   z.guid = "z"
   M.target = z M.fire("PLAYER_TARGET_CHANGED")
+  M.fire("PLAYER_ENTERING_WORLD") -- a loading screen ends every count
+  local fline, xline, wline
+  for _, l in ipairs(ns.db.logLines) do
+    if l:find(" f ", 1, true) then fline = l end
+    if l:find(" x ", 1, true) then xline = l end
+    if l:find(" w ", 1, true) then wline = l end
+  end
+  assert(fline:find(" f %d+ target %a+ ok$"), "first hit line: " .. fline)
+  assert(xline and xline:find(" x %d+ %a+$"), "an ended count says why: " .. tostring(xline))
+  assert(wline:find(" w %d+ [%d,]+$"), "written line names the counts: " .. wline)
   SlashCmdList.LASTBREATHFOREVER("log off")
   local kept = #ns.db.logLines
   assert(ns.db.log == nil and ns.db.logLines[kept]:find(" off$") and M.chat[#M.chat]:find(ns.L.msgLogOff:format(kept), 1, true), "off, said so")
-  run("c")
+  run("Creature-0-1-2-3-4567-00000CCCCC")
   assert(#ns.db.logLines == kept, "off: nothing more")
   SlashCmdList.LASTBREATHFOREVER("log")
   assert(M.chat[#M.chat]:find(ns.L.msgLogOff:format(kept), 1, true), "/lbf log alone says the state")

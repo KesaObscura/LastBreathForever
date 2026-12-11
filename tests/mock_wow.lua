@@ -96,6 +96,7 @@ end
 function UnitExists(u) return mob(u) ~= nil end
 function UnitCanAttack(_, u) local m = mob(u) return m ~= nil and m.hostile ~= false end
 function UnitIsDeadOrGhost(u) local m = mob(u) return m ~= nil and m.dead == true end
+function UnitName(u) local m = mob(u) return m and (m.name or "Grimtotem Namebearer") or nil end
 function UnitGUID(u)
   local m = mob(u)
   if not m then return nil end
