@@ -90,7 +90,7 @@ both = shot("171037", (905, 205, 1560, 345), 1.75, [(1205, 317, 1290, 338), (146
 make("04_last_seconds_focus.png", "Save the cooldown for the end",
      "The last seconds turn red. A second frame for your focus: healers keep the boss there.", both)
 # 20 Nov, 0.2.2: the settings window with the new time labels (focus and nameplates with their own rows)
-opts = shot("071721", (452, 300, 1570, 916), 0.8)  # 2 Dec, 0.2.7 with "Yellow before the red"
+opts = shot("162751", (386, 116, 1504, 778), 0.78)  # 11 Dec, 1.1.0: yellow and execute per column, Show: solo / party / raid
 make("05_settings.png", "Target, focus, nameplates: your way", None, opts)
 # 1 Dec, Scarlet Monastery (0.2.7): the three colours, three shots of the target frame side by side
 from PIL import Image as _I
