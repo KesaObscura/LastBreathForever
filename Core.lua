@@ -793,7 +793,6 @@ local function BuildView(unit, pointKey, defaultY, label, plateView)
   if not plateView then
     -- where the execute line will stand, while it is switched on for this frame
     v.sampleE = v.plate:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    v.sampleE:SetPoint("TOPLEFT", hud, "BOTTOMLEFT", 3, -1)
     v.sampleE:SetTextColor(1, 0.82, 0.55)
   end
   -- the seconds of each band; the opacity of a cell follows "Show from", set anew by the
@@ -857,7 +856,6 @@ local function BuildView(unit, pointKey, defaultY, label, plateView)
       c.exe:SetAllPoints(hud)
       c.exe:SetAlpha(0)
       c.textE = c.exe:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      c.textE:SetPoint("TOPLEFT", hud, "BOTTOMLEFT", 3, -1)
       c.textE:SetTextColor(1, 0.82, 0.55)
     end
     if unit == "focus" then
@@ -935,7 +933,14 @@ ApplyView = function(v)
     v.sample:ClearAllPoints()
     v.sample:SetPoint(point, v.hud, point, x, 0)
     v.sample:SetText(string.format(Fmt(L.fmtSec, cfg), 12))
+    -- the execute line stands under the seconds: from their left edge beside the icon, else centred
+    local function under(fs)
+      fs:ClearAllPoints()
+      if cfg.icon then fs:SetPoint("TOPLEFT", v.hud, "BOTTOMLEFT", x, -1)
+      else fs:SetPoint("TOP", v.hud, "BOTTOM", 0, -1) end
+    end
     if v.sampleE then
+      under(v.sampleE)
       local pct = ExecutePercent(cfg.execute)
       v.sampleE:SetShown(pct > 0)
       if pct > 0 then v.sampleE:SetText(string.format(ExeFmt(pct, cfg), 8)) end
@@ -954,6 +959,7 @@ ApplyView = function(v)
       c.frame:SetScale(cfg.scale)
       c.frame:ClearAllPoints()
       c.frame:SetAllPoints(v.hud)
+      if c.textE then under(c.textE) end
       c.icon:SetShown(cfg.icon)
       c.waitIcon:SetShown(cfg.icon)
       c.waitText:SetShown(not cfg.icon)

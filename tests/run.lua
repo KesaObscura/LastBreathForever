@@ -1815,6 +1815,12 @@ test("1.1.0, unlocked: the sample shows where the execute line will stand; the b
   assert(ns.db.execute == 10 and M.visible(t.sampleE) and M.reveal(t.sampleE:GetText()) == "to 10%: ~8 s", "follows the stepper")
   ns.SetLocked(true)
   assert(not M.visible(t.sampleE), "locked: no sample")
+  -- the line stands under the seconds: from their left edge beside the icon, centred without it
+  local e = t.cells[1].textE
+  assert(e.point[1] == "TOPLEFT" and e.point[4] == 34 and t.sampleE.point[4] == 34, "beside the icon: under the seconds")
+  ns.db.icon = false
+  ns.Apply()
+  assert(e.point[1] == "TOP" and e.point[4] == 0 and t.sampleE.point[1] == "TOP", "no icon: centred")
 end)
 
 test("1.1.0, show boxes of the focus and the nameplates are their own", function()

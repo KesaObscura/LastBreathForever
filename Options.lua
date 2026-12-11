@@ -574,7 +574,7 @@ Build = function()
   y = y - 8
   local note = Label(win, L.optNote, "GameFontDisableSmall")
   if note.SetJustifyV then note:SetJustifyV("BOTTOM") end
-  note:SetPoint("BOTTOMLEFT", win, "TOPLEFT", LX + IN, math.min(py + 32, y - 24))
+  note:SetPoint("BOTTOMLEFT", win, "TOPLEFT", LX + IN, math.min(py + 18, y - 24))
   note:SetWidth(2 * COL - 2 * PAD - IN)
   note:SetTextColor(GREY[1] + 0.2, GREY[2] + 0.2, GREY[3] + 0.2)
   -- a line over the note, as wide as the two columns
@@ -586,21 +586,29 @@ Build = function()
   y = py
 
   -- the lines between the columns: the first ends at the line over the note, the second at the footer line
+  -- one screen pixel wide wherever the window stands: a thinner line is not drawn at all
+  local function Thin(t, vertical)
+    local set = PixelUtil and (vertical and PixelUtil.SetWidth or PixelUtil.SetHeight)
+    if not (set and pcall(set, t, 1)) then
+      if vertical then t:SetWidth(1) else t:SetHeight(1) end
+    end
+  end
+  Thin(nline)
   local sep = win:CreateTexture(nil, "ARTWORK")
   sep:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
-  sep:SetWidth(1)
+  Thin(sep, true)
   sep:SetPoint("TOP", win, "TOPLEFT", COL, top - 22)
   sep:SetPoint("BOTTOM", nline, "TOP", 0, 4) -- the middle of that line is the column edge
   local sep2 = win:CreateTexture(nil, "ARTWORK")
   sep2:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
-  sep2:SetWidth(1)
+  Thin(sep2, true)
   sep2:SetPoint("TOP", win, "TOPLEFT", 2 * COL, top - 22)
   sep2:SetPoint("BOTTOM", win, "TOPLEFT", 2 * COL, y + 4)
 
   -- footer across both columns: the language (left), placing the frames (right)
   local fline = win:CreateTexture(nil, "ARTWORK")
   fline:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
-  fline:SetHeight(1)
+  Thin(fline)
   fline:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, y)
   fline:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, y)
   y = y - 14
