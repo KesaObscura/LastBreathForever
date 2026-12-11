@@ -1785,6 +1785,30 @@ test("1.1.0, yellow per frame: the target yellow, the focus and the nameplate wi
   assert(s3 and not y3, "nameplate: white")
 end)
 
+test("settings: a yellow that is not above the red is greyed and its tip says why", function()
+  local ns = fresh({ db = { urgent = 30, warn = 20 } })
+  ns.ToggleOptions(true)
+  local w = ns.optionsWindow.widgets.warn
+  local function tip(f)
+    f.scripts.OnEnter(f)
+    return GameTooltip.lines[#GameTooltip.lines]
+  end
+  local function grey() return w.value.textColor[1] < 0.9 end
+  assert(w.dead and grey(), "20 under 30: greyed")
+  for _, f in ipairs({ w.minus, w.plus, w.tipArea }) do
+    assert(tip(f) == ns.L.tipWarnDead, "the tip names the reason")
+  end
+  ns.db.warn = 30 ns.RefreshOptions()
+  assert(w.dead and grey(), "equal: still no yellow")
+  w.plus.scripts.OnClick(w.plus)
+  assert(ns.db.warn == 45 and not w.dead and not grey(), "45 over 30: live")
+  assert(tip(w.plus) == ns.L.tipWarn, "no extra line")
+  ns.db.warn = 0 ns.RefreshOptions()
+  assert(not w.dead and tip(w.tipArea) == ns.L.tipWarn, "off: nothing to explain")
+  ns.db.urgent, ns.db.warn = 0, 15 ns.RefreshOptions()
+  assert(not w.dead, "red off: the yellow works")
+end)
+
 test("/lbf selftest: a backup of an older version comes back with every setting the frames need", function()
   local old = { scale = 2, icon = true, tilde = true, limit = 300, urgent = 10, elite = false }
   local ns = fresh({ db = { warn = 45, execute = 30,

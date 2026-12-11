@@ -4,6 +4,7 @@ local _, ns = ...
 local L = ns.L
 local Skin = ns.Skin
 local GOLD, GREY = Skin.GOLD, Skin.GREY
+local WHITE = { 1, 1, 1 }
 
 local COL, PAD, ROW = 370, 18, 30   -- three columns: target | focus | nameplates
 local W = 3 * COL
@@ -46,23 +47,26 @@ end
 ns.PlaceTip = PlaceTip
 
 -- tooltip on hover, also on greyed-out controls: it says what the setting does
-local function Tip(frame, title, text)
+-- `extra`: a function giving one more line (orange) or nil, asked each time the tip opens
+local function Tip(frame, title, text, extra)
   if frame.SetMotionScriptsWhileDisabled then frame:SetMotionScriptsWhileDisabled(true) end
   frame.tipTitle, frame.tipText = title, text
   frame:SetScript("OnEnter", function(self)
     PlaceTip(self)
     GameTooltip:SetText(title, 1, 1, 1)
     GameTooltip:AddLine(text, 0.82, 0.82, 0.82, true)
+    local more = extra and extra()
+    if more then GameTooltip:AddLine(more, 1, 0.5, 0.25, true) end
     GameTooltip:Show()
   end)
   frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
-local function TipArea(parent, fs, title, text)
+local function TipArea(parent, fs, title, text, extra)
   local f = CreateFrame("Frame", nil, parent)
   f:SetAllPoints(fs)
   f:EnableMouse(true)
-  Tip(f, title, text)
+  Tip(f, title, text, extra)
   return f
 end
 
@@ -144,9 +148,10 @@ local function Stepper(parent, text, tip, get, set, o, enabledIf)
   s.value:SetPoint("CENTER")
   s.plus = ArrowButton(parent, 1)
   s.plus:SetPoint("LEFT", s.field, "RIGHT", 4, 0)
-  s.tipArea = TipArea(parent, s.label, text, tip)
-  Tip(s.minus, text, tip)
-  Tip(s.plus, text, tip)
+  -- o.note: why the value does nothing right now (a text) or nil
+  s.tipArea = TipArea(parent, s.label, text, tip, o.note)
+  Tip(s.minus, text, tip, o.note)
+  Tip(s.plus, text, tip, o.note)
   local function change(dir)
     local v = get()
     local nv = o.next(v, dir)
@@ -170,6 +175,9 @@ local function Stepper(parent, text, tip, get, set, o, enabledIf)
     local c = live and GOLD or GREY
     s.label:SetTextColor(c[1], c[2], c[3])
     s.field:SetAlpha(live and 1 or 0.5)
+    s.dead = o.note and o.note() and true or false
+    local vc = s.dead and GREY or WHITE
+    s.value:SetTextColor(vc[1], vc[2], vc[3])
     -- a button that would change nothing is greyed out
     for _, b in ipairs({ { s.minus, -1 }, { s.plus, 1 } }) do
       local on = live and o.next(v, b[2]) ~= v
@@ -400,7 +408,11 @@ Build = function()
     local warn = Stepper(win, L.optWarn, L.tipWarn,
       function() return cfg().warn end,
       function(v) cfg().warn = v end,
-      { fmt = function(v) return v == 0 and L.optOff or Dur(v) end, next = InList(ns.WARNS) },
+      { fmt = function(v) return v == 0 and L.optOff or Dur(v) end, next = InList(ns.WARNS),
+        note = function() -- no yellow while it is not above the red
+          local c = cfg()
+          if c.warn > 0 and c.warn <= c.urgent then return L.tipWarnDead end
+        end },
       enabledIf)
     at(warn.label)
     -- target and focus: the time until the enemy is down to the execute share
