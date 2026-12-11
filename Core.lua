@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "1.0.2"
+ns.VERSION = "1.1.0"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -35,7 +35,8 @@ ns.PLATE_AT = { "TOP", "RIGHT", "LEFT" } -- above, right or left of the nameplat
 ns.PLATE_Y, ns.PLATE_X = 60, 100 -- the offsets go from minus to plus this
 ns.PLATE_LIMITS = { 30, 60, 90 } -- above nameplates: seconds only, up to 1:30
 ns.URGENTS = { 0, 5, 10, 15, 20, 30, 45, 60 } -- "Last seconds in red": 0 = off
-ns.WARNS = { 0, 15, 20, 30, 45, 60 } -- "Yellow before the red", one value for all frames: 0 = off
+ns.EXECUTES = { -1, 0, 10, 15, 20, 25, 30, 35 } -- "Time to execute" (target and focus)
+ns.WARNS = { 0, 15, 20, 30, 45, 60 } -- "Yellow before the red": 0 = off
 -- longer times read as minutes: "~2:30" (to 10 s) from LONG s up, "~12 min" from MINUTES s up
 local LONG, MINUTES = 90, 600
 local SECONDS = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 50, 60,
@@ -46,6 +47,11 @@ local DEFAULTS = {
   scale = 1,       -- size of the seconds and the icon
   icon = true,
   tilde = true,    -- "~" before the seconds (they are an estimate)
+  units = true,    -- "s" after the seconds ("6" instead of "6 s" when off; "2:30" and "12 min" stay)
+  target = true,   -- the target frame (off: the target is still counted for its nameplate)
+  showSolo = true, -- where a frame shows: alone / in a party / in a raid (any combination, per frame)
+  showParty = true,
+  showRaid = true,
   limit = 300,     -- seconds: show from here down (0 = always)
   urgent = 10,     -- seconds: red from here down (0 = off)
   elite = false,   -- only elite, rare and boss targets
@@ -54,7 +60,9 @@ local DEFAULTS = {
   plates = true,   -- follow enemies by their nameplates, also while they are not the target
   allPlates = true, -- seconds above every enemy's nameplate
   plateSame = false, -- the nameplates use the target frame's settings (own ones by default)
-  warn = 20,       -- seconds: yellow from here down until the red (all frames; 0 = off)
+  warn = 20,       -- seconds: yellow from here down until the red (0 = off)
+  execute = -1,    -- percent: a line "to 20 %: ~12 s" under the target and focus seconds
+                   -- (-1 = by class: 20 for warriors and paladins, off for the others; 0 = off)
   plateAt = "LEFT", -- where the seconds stand at the nameplate: from its left edge (with the offsets
                     -- below: over the left end of the game's own nameplates), right of it or above it
   plateY = 24,     -- moved up (+) or down (-) from there (pixels)
@@ -62,7 +70,7 @@ local DEFAULTS = {
   language = "auto", -- "auto" = the game's language, else one of ns.LANGUAGES
 }
 ns.DEFAULTS = DEFAULTS
-ns.LOOK = { "scale", "icon", "tilde", "limit", "urgent", "elite" } -- what each frame can have of its own
+ns.LOOK = { "scale", "icon", "tilde", "units", "limit", "urgent", "elite", "showSolo", "showParty", "showRaid", "warn", "execute" } -- what each frame can have of its own
 
 local db
 local function Print(fmt, ...)
@@ -143,12 +151,20 @@ local function InitDB()
     if t.scale < 0.5 or t.scale > 3 then t.scale = DEFAULTS.scale end
     if not InList(limits or ns.LIMITS, t.limit) then t.limit = limits and limits[1] or DEFAULTS.limit end
     if not InList(ns.URGENTS, t.urgent) then t.urgent = DEFAULTS.urgent end
+    if not InList(ns.WARNS, t.warn) then t.warn = DEFAULTS.warn end
+    if not InList(ns.EXECUTES, t.execute) then t.execute = DEFAULTS.execute end
   end
   look(db)
+  -- once one value for all frames: frames with their own settings start from the target's
+  local function own(t)
+    if t.warn == nil then t.warn = db.warn end
+    if t.execute == nil then t.execute = db.execute end
+  end
   if type(db.f) ~= "table" then
     db.f = {}
     for _, k in ipairs(ns.LOOK) do db.f[k] = db[k] end
   end
+  own(db.f)
   look(db.f)
   if type(db.p) ~= "table" then
     -- plain numbers at the nameplates: only the last half minute, red like the target frame
@@ -157,7 +173,8 @@ local function InitDB()
   if type(db.plateY) ~= "number" or math.abs(db.plateY) > ns.PLATE_Y then db.plateY = DEFAULTS.plateY end
   if type(db.plateX) ~= "number" or math.abs(db.plateX) > ns.PLATE_X then db.plateX = DEFAULTS.plateX end
   if not InList(ns.PLATE_AT, db.plateAt) then db.plateAt = DEFAULTS.plateAt end
-  if not InList(ns.WARNS, db.warn) then db.warn = DEFAULTS.warn end
+  db.where, db.probeLog, db.probeBar = nil, nil, nil -- left by test builds
+  own(db.p)
   look(db.p, ns.PLATE_LIMITS)
   db.onPlate = nil -- an option of a test build
   local known = db.language == "auto"
@@ -169,7 +186,7 @@ local function InitDB()
     if p ~= nil and (type(p) ~= "table" or type(p[1]) ~= "number" or type(p[2]) ~= "number") then db[key] = nil end
   end
   if type(db.checks) ~= "table" then db.checks = {} end
-  if db.shots ~= true then db.shots = nil end -- test builds only: screenshots during fights
+  db.shots = nil -- a switch of the test builds
   ns.db = db
 end
 
@@ -203,6 +220,7 @@ ns.BANDS = BANDS
 -- what the game is asked
 ------------------------------------------------------------------------
 local ttdCurve, limitCurve, urgentCurve, normalCurve, waitCurve, warnCurve
+local exeCurve, exeGate -- the seconds to the execute share, and yes above that share
 local formCurve, minCurve, tenCurve -- which of the three texts, and the minutes and tens of "~2:30"
 local bandCurves = {} -- [k]: yes while the health is inside band k
 local ON, OFF -- the two colours of the yes / no curves, made once
@@ -220,11 +238,13 @@ local function InitCurves()
   ttdCurve = NewCurve(false)
   limitCurve, urgentCurve, normalCurve, waitCurve = NewCurve(true), NewCurve(true), NewCurve(true), NewCurve(true)
   warnCurve = NewCurve(true)
+  exeCurve, exeGate = NewCurve(false), NewCurve(true)
   formCurve = NewCurve(true)
   minCurve, tenCurve = NewCurve(false), NewCurve(false)
   if minCurve then pcall(minCurve.SetType, minCurve, Enum.LuaCurveType.Step) end
   if tenCurve then pcall(tenCurve.SetType, tenCurve, Enum.LuaCurveType.Step) end
   if not (ttdCurve and limitCurve and urgentCurve and normalCurve and waitCurve and warnCurve and formCurve
+      and exeCurve and exeGate
       and minCurve and tenCurve and CreateColor) then return false end
   ON, OFF = CreateColor(1, 1, 1, 1), CreateColor(1, 1, 1, 0)
   for k, b in ipairs(BANDS) do
@@ -636,10 +656,28 @@ local PLATE_POINTS = { TOP = { "BOTTOM", "TOP" }, RIGHT = { "LEFT", "RIGHT" }, L
 
 -- a text format with or without the "~" in front (every format starts with it)
 local function Fmt(fmt, cfg)
+  if cfg.units == false and fmt == L.fmtSec then fmt = "~%.0f" end
   if cfg.tilde then return fmt end
   return (fmt:gsub("^~", ""))
 end
 ns.Fmt = Fmt
+
+-- "Time to execute": the share (0-1) for target and focus; by class: warriors (Execute) and
+-- paladins (Hammer of Wrath) at 20 %
+local function ExecutePercent(e)
+  if e == -1 then
+    local ok, _, class = pcall(UnitClass, "player")
+    if not ok or IsSecret(class) then return 0 end
+    return (class == "WARRIOR" or class == "PALADIN") and 20 or 0
+  end
+  return e or 0
+end
+ns.ExecutePercent = ExecutePercent
+-- "to 20 %: ~12 s" as a format for the seconds
+local function ExeFmt(pct, cfg)
+  local head = string.format(L.fmtExe, pct):gsub("%%", "%%%%")
+  return head .. Fmt(L.fmtSec, cfg)
+end
 
 local function Place(v)
   local hud = v.hud
@@ -752,6 +790,11 @@ local function BuildView(unit, pointKey, defaultY, label, plateView)
   v.sampleIcon:SetSize(26, 26)
   v.sampleIcon:SetPoint("LEFT", hud, "LEFT", 3, 0)
   v.sampleIcon:SetTexture(Skin.LOGO)
+  if not plateView then
+    -- where the execute line will stand, while it is switched on for this frame
+    v.sampleE = v.plate:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    v.sampleE:SetTextColor(1, 0.82, 0.55)
+  end
   -- the seconds of each band; the opacity of a cell follows "Show from", set anew by the
   -- game on every update
   for k = 1, #BANDS do
@@ -798,15 +841,21 @@ local function BuildView(unit, pointKey, defaultY, label, plateView)
     BigFont(c.textU)
     c.textU:SetTextColor(1, 0.25, 0.30)
     c.textU:SetAlpha(0)
-    -- the last seconds also stand out by size, not only by colour
-    if c.textU.GetFont then
-      local file, size, flags = c.textU:GetFont()
-      if file and size then pcall(c.textU.SetFont, c.textU, file, size * 1.25, flags) end
-    end
+    -- the last seconds also stand out by size, not only by colour (the font object stays: a
+    -- font file of its own has no letters of other alphabets)
+    if c.textU.SetTextScale then pcall(c.textU.SetTextScale, c.textU, 1.25) end
     c.textW = c.sec:CreateFontString(nil, "OVERLAY")
     BigFont(c.textW)
     c.textW:SetTextColor(1, 0.65, 0.1)
     c.textW:SetAlpha(0)
+    if not plateView then
+      -- under the seconds: how long until the enemy is down to the execute share
+      c.exe = CreateFrame("Frame", nil, c.num)
+      c.exe:SetAllPoints(hud)
+      c.exe:SetAlpha(0)
+      c.textE = c.exe:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      c.textE:SetTextColor(1, 0.82, 0.55)
+    end
     if unit == "focus" then
       -- a small word over the seconds tells the second frame from the first
       c.tag = c.num:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -824,14 +873,31 @@ end
 -- the seconds above other enemies' nameplates: one small frame per nameplate, made when needed
 local plateViews = {} -- [nameplate token] = view
 
+-- "Show": alone, in a party, in a raid (looked up when the group changes); unknown: shown
+local group = "showSolo"
+local function CheckGroup()
+  group = "showSolo"
+  local okR, raid = pcall(IsInRaid)
+  local okG, party = pcall(IsInGroup)
+  if not okR or not okG or IsSecret(raid) or IsSecret(party) then group = nil return end
+  if raid then group = "showRaid" elseif party then group = "showParty" end
+end
+ns.CheckGroup = CheckGroup
+
 local function Enabled(v)
+  -- unlocked frames always show, so they can be placed anywhere
+  if db.locked and group and not Cfg(v)[group] then return false end
   if v.plateView then return db.plates and db.allPlates end
-  return v.unit == "target" or db.focus
+  -- the target's place holds the Lock and Settings buttons: while unlocked it shows even when
+  -- the target's seconds are switched off
+  if v.unit == "target" then return db.target or not db.locked end
+  return db.focus
 end
 
 local ApplyView
 local platesWere
 function ns.Apply()
+  CheckGroup()
   if not db.plates then
     for token in pairs(plateTracks) do PlateRemoved(token) end
   elseif platesWere == false then
@@ -865,12 +931,33 @@ ApplyView = function(v)
     v.sample:ClearAllPoints()
     v.sample:SetPoint(point, v.hud, point, x, 0)
     v.sample:SetText(string.format(Fmt(L.fmtSec, cfg), 12))
+    -- the execute line stands under the seconds: from their left edge beside the icon, else centred
+    local function under(fs)
+      fs:ClearAllPoints()
+      if cfg.icon then fs:SetPoint("TOPLEFT", v.hud, "BOTTOMLEFT", x, -1)
+      else fs:SetPoint("TOP", v.hud, "BOTTOM", 0, -1) end
+    end
+    if v.sampleE then
+      under(v.sampleE)
+      local pct = ExecutePercent(cfg.execute)
+      v.sampleE:SetShown(pct > 0)
+      if pct > 0 then v.sampleE:SetText(string.format(ExeFmt(pct, cfg), 8)) end
+      if v.unit == "target" and lockBtn then
+        -- the buttons under the target's place make room for the line
+        local dy = pct > 0 and -(7 + 12 * (cfg.scale or 1)) or -5
+        lockBtn:ClearAllPoints()
+        lockBtn:SetPoint("TOPRIGHT", v.hud, "BOTTOM", -2, dy)
+        setBtn:ClearAllPoints()
+        setBtn:SetPoint("TOPLEFT", v.hud, "BOTTOM", 2, dy)
+      end
+    end
     for _, c in ipairs(v.cells) do
       -- the seconds sit inside a track's frames, not inside the frame on screen: they get
       -- the frame's size themselves
       c.frame:SetScale(cfg.scale)
       c.frame:ClearAllPoints()
       c.frame:SetAllPoints(v.hud)
+      if c.textE then under(c.textE) end
       c.icon:SetShown(cfg.icon)
       c.waitIcon:SetShown(cfg.icon)
       c.waitText:SetShown(not cfg.icon)
@@ -974,6 +1061,7 @@ local function BuildAll()
   setBtn:SetPoint("TOPLEFT", main.hud, "BOTTOM", 2, -5)
   setBtn:SetScript("OnClick", function() if ns.ToggleOptions then ns.ToggleOptions(true) end end)
   ns.views, ns.hud, ns.cells = views, main.hud, main.cells
+  ns.lockBtn = lockBtn
   ns.targetSlots, ns.focusTrack, ns.plateTracks, ns.plateViews = targetSlots, focusTrack, plateTracks, plateViews
 end
 
@@ -1124,9 +1212,9 @@ local function ShowBand(t, k, T, cfg, long, plate)
   elseif not (Alpha("sec", 1) and Alpha("mss", 0) and Alpha("mins", 0)) then
     return false
   end
-  -- white, then yellow (one mark for all frames), then red at the end: one of the three texts
+  -- white, then yellow, then red at the end: one of the three texts
   local red = cfg.urgent > 0 and ShareAt(cfg.urgent, T, start) or 0
-  local warn = db.warn or 0
+  local warn = cfg.warn or 0
   local yellow = (warn > cfg.urgent) and ShareAt(warn, T, start) or red
   if cfg.urgent > 0 then
     Band(urgentCurve, red, true)
@@ -1147,6 +1235,35 @@ local function ShowBand(t, k, T, cfg, long, plate)
     Band(normalCurve, yellow, false)
     if not Op("textN", unit, normalCurve) then return false end
   elseif not Alpha("textN", 1) then
+    return false
+  end
+  if plate then return true end
+  -- target and focus: the seconds until the enemy is down to the execute share (hidden below it,
+  -- and for an enemy first hit at or below it)
+  local pct = ExecutePercent(cfg.execute)
+  local share = pct / 100
+  if share > 0 and share < start - 0.001 then
+    exeCurve:ClearPoints()
+    exeCurve:AddPoint(0, 0)
+    exeCurve:AddPoint(share, 0)
+    local last = share
+    for i = 1, #SECONDS do
+      local x = SECONDS[i] + shift
+      if x > 0 then
+        local h = (T * share + x * start) / (T + x)
+        if h >= 1 then break end
+        if h > last + 1e-6 then exeCurve:AddPoint(h, SECONDS[i]) last = h end
+      end
+    end
+    exeCurve:AddPoint(1, CAP)
+    local ok, s = Percent(unit, exeCurve)
+    if not ok then return false end
+    local okE, txt = pcall(string.format, ExeFmt(pct, cfg), s)
+    if not okE then return false end
+    Text("textE", txt)
+    Band(exeGate, share, false)
+    if not Op("exe", unit, exeGate) then return false end
+  elseif not Alpha("exe", 0) then
     return false
   end
   return true
@@ -1360,7 +1477,6 @@ local function Update()
   local shown = 0
   for _, v in pairs(plateViews) do if v.track then shown = shown + 1 end end
   if shown > plateStat.shown then plateStat.shown = shown end
-  ns.platesShown = shown
 end
 ns.Update = Update
 ns.ForceCycle = function() forceCycle = true end
@@ -1484,14 +1600,6 @@ ev:SetScript("OnUpdate", function(_, elapsed)
     end
   end
   if acc ~= 0 and ok then return end
-  -- test builds: a screenshot every 10 s in a boss fight or with seconds on 2+ nameplates
-  if db.shots and inCombat and (encounter or (ns.platesShown or 0) >= 2) and type(Screenshot) == "function" then
-    local now = GetTime()
-    if now - (ns.lastShot or 0) >= 10 and (ns.shotCount or 0) < 60 then
-      ns.lastShot, ns.shotCount = now, (ns.shotCount or 0) + 1
-      pcall(Screenshot)
-    end
-  end
   if not ok then
     for _, v in ipairs(views) do HideCells(v) end
     for _, v in pairs(plateViews) do HideCells(v) end
@@ -1579,6 +1687,10 @@ local function OnEvent(_, event, a1)
   elseif event == "ENCOUNTER_END" then
     CheckLine("boss")
     encounter = nil
+  elseif event == "GROUP_ROSTER_UPDATE" then
+    local was = group
+    CheckGroup()
+    if group ~= was then ns.Apply() end
   elseif event == "PLAYER_ENTERING_WORLD" then
     -- a loading screen ends an encounter whose end was missed; a reload in one keeps it
     encounter = (Bool(IsEncounterInProgress) == true) and (encounter or 0) or nil
@@ -1586,13 +1698,14 @@ local function OnEvent(_, event, a1)
     if inCombat and not db.locked then ns.SetLocked(true, true) end
     ForgetAll()
     TargetChanged()
+    ns.Apply()
     if not inCombat then Prebuild() end
   end
 end
 ev:SetScript("OnEvent", OnEvent)
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
                      "PLAYER_FOCUS_CHANGED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD",
-                     "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do
+                     "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "GROUP_ROSTER_UPDATE" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 
@@ -1602,29 +1715,25 @@ end
 SLASH_LASTBREATHFOREVER1 = "/lbf"
 SLASH_LASTBREATHFOREVER2 = "/lastbreath"
 SlashCmdList.LASTBREATHFOREVER = function(msg)
-  msg = string.lower((msg or ""):match("^%s*(.-)%s*$"))
+  msg = string.lower((msg or ""):match("^%s*(.-)%s*$")):gsub("%s+", " ")
   if msg == "lock" then
     ns.SetLocked(true)
   elseif msg == "unlock" then
     if inCombat then Print("%s", L.msgNoCombat) else ns.SetLocked(false) end
   elseif msg == "reset" then
     ns.ResetPosition()
-  elseif msg == "shots" then
-    -- test builds only, not in the help: screenshots during fights
-    db.shots = not db.shots or nil
-    ns.shotCount = 0
-    Print("screenshots %s (every 10 s: bosses, 2+ nameplates with seconds; at most 60)", db.shots and "ON" or "off")
   elseif msg == "selftest" or msg == "selftest stop" then
     if ns.SelfTest then ns.SelfTest(msg == "selftest stop") end
   elseif msg == "check" then
     Print("v%s, %d lines:", ns.VERSION_TEXT, #db.checks)
     for i = math.max(1, #db.checks - 7), #db.checks do DEFAULT_CHAT_FRAME:AddMessage(db.checks[i]) end
     BugLink()
-  elseif msg == "help" or msg == "?" then
+  elseif msg == "" or msg == "config" or msg == "options" or msg == "settings" then
+    if ns.ToggleOptions then ns.ToggleOptions() end
+  else
+    -- "help", "?" and every word that is no command: the list of commands
     for _, k in ipairs({ "help1", "help2", "help3", "help4", "help5", "help6" }) do Print("%s", L[k]) end
     BugLink()
-  elseif ns.ToggleOptions then
-    ns.ToggleOptions()
   end
 end
 

@@ -216,6 +216,11 @@ test("unlock is refused in a fight: the button is greyed, /lbf unlock says why",
   SlashCmdList.LASTBREATHFOREVER("unlock")
   assert(ns.db.locked, "still locked")
   assert(M.chat[#M.chat]:find(ns.L.msgNoCombat, 1, true), M.chat[#M.chat])
+  -- the button's own guard, should a click get through
+  local n = #M.chat
+  lock.scripts.OnClick(lock)
+  assert(ns.db.locked and ns.optionsWindow:IsShown(), "a click in a fight: still locked, window open")
+  assert(#M.chat == n + 1 and M.chat[#M.chat]:find(ns.L.msgNoCombat, 1, true), "and says why")
   M.combat = false M.fire("PLAYER_REGEN_ENABLED")
   assert(lock:IsEnabled(), "after the fight: enabled")
 end)
@@ -366,6 +371,93 @@ local function hitFor(seconds, rate)
   for _ = 1, seconds do M.hp = M.hp - rate M.hit() M.tick(1, 0) end
 end
 
+-- the execute line of the cell on screen ("to 20%: ~12 s"), or nil
+local function exe(ns)
+  local c = cell(ns)
+  if c and c.textE and M.visible(c.textE) then return M.reveal(c.textE:GetText()) end
+end
+test("execute line: warriors see the time to 20 % by class; hidden below it", function()
+  local ns = fresh({ setup = function(m) m.playerClass = "WARRIOR" end })
+  fight(20, 0.02)                                 -- 60 % after 20 s: 20 s to 20 %, 30 s to death
+  local e = exe(ns)
+  assert(e and e:find("^to 20%%: ~"), "line: " .. tostring(e))
+  near(tonumber(e:match("~(%d+)")), 20, 3, "seconds to 20 %")
+  near(seconds(ns), 30, 3, "seconds to death")
+  hitFor(23, 0.02)                                -- 14 %: below the share
+  assert(shown(ns) and not exe(ns), "gone below the share")
+end)
+
+test("execute line: off by class for others; a chosen share for everyone", function()
+  local ns = fresh()
+  fight(20, 0.02)
+  assert(shown(ns) and not exe(ns), "priest: off by class")
+  ns.db.execute = 30
+  hitFor(1, 0.02)
+  local e = exe(ns)
+  assert(e and e:find("^to 30%%: ~"), "chosen 30 %: " .. tostring(e))
+  near(tonumber(e:match("~(%d+)")), 14, 3, "seconds to 30 %")
+  ns.db.execute = 0
+  hitFor(1, 0.02)
+  assert(not exe(ns), "off")
+end)
+
+test("execute line: an enemy already hurt and fighting is counted from its own band", function()
+  local ns = fresh({ db = { execute = 20 } })
+  M.target.fighting, M.hp = true, 0.7
+  M.fire("PLAYER_TARGET_CHANGED")
+  fight(20, 0.01)                                 -- 50 % after 20 s: 30 s to 20 %, 50 s to death
+  local e = exe(ns)
+  assert(e, "line shown")
+  near(tonumber(e:match("~(%d+)")), 30, 4, "seconds to 20 %")
+  near(seconds(ns), 50, 5, "seconds to death")
+end)
+
+test("execute line: an enemy first hit below the share gets none", function()
+  local ns = fresh({ db = { execute = 30 } })
+  M.hp = 0.25
+  fight(10, 0.01)
+  assert(not exe(ns), "first hit at 25 %, share 30 %")
+end)
+
+test("show: target only in a raid, focus everywhere; joining a group shows it, unlocked shows all", function()
+  local ns = fresh({ db = { showSolo = false, showParty = false } })
+  fight(20, 0.02)
+  assert(not shown(ns), "alone: hidden")
+  M.group = 4 M.fire("GROUP_ROSTER_UPDATE") M.tick(1, 0)
+  assert(not M.visible(ns.hud), "party: still hidden")
+  M.raid = true M.fire("GROUP_ROSTER_UPDATE")
+  hitFor(4, 0.02)
+  assert(shown(ns), "raid: shown")
+  ns.db.showParty = true M.raid = false M.fire("GROUP_ROSTER_UPDATE")
+  hitFor(2, 0.02)
+  assert(shown(ns), "party ticked: shown in a party")
+  M.group = 0 M.fire("GROUP_ROSTER_UPDATE")
+  assert(not M.visible(ns.hud), "alone again: hidden")
+  ns.SetLocked(false, true)
+  assert(M.visible(ns.hud), "unlocked: shown to be placed")
+end)
+
+test("show: an option of a test build is dropped, the new boxes start ticked", function()
+  local ns = fresh({ db = { where = "raid" } })
+  assert(ns.db.where == nil and ns.db.showSolo and ns.db.f.showRaid and ns.db.p.showParty)
+end)
+
+test("plain numbers: '6' without the unit, also on the execute line; minutes keep theirs", function()
+  local ns = fresh({ db = { units = false, execute = 20 } })
+  fight(20, 0.02)                                 -- 60 %: 30 s left, 20 s to 20 %
+  local c = cell(ns)
+  local txt = M.reveal(anyText(c):GetText())
+  assert(txt:match("^~%d+$"), "no unit: " .. txt)
+  assert(exe(ns):match("^to 20%%: ~%d+$"), "execute line: " .. exe(ns))
+  ns.db.tilde = false ns.Apply() hitFor(1, 0.02)
+  assert(M.reveal(anyText(cell(ns)):GetText()):match("^%d+$"), "no tilde, no unit")
+end)
+
+test("execute setting: a stray value goes back to 'by class'", function()
+  local ns = fresh({ db = { execute = 42 } })
+  assert(ns.db.execute == -1)
+end)
+
 test("'Show from': hidden while more than the limit is left", function()
   local ns = fresh({ db = { limit = 30 } })
   fight(5, 0.01)                                  -- 95 % after 5 s: about 100 s left
@@ -491,7 +583,7 @@ test("settings: every control has a tooltip, also the greyed-out ones", function
   ns.ToggleOptions()
   local win = ns.optionsWindow
   assert(win and win:IsShown())
-  assert(#win.controls == 58, "controls: " .. #win.controls)
+  assert(#win.controls == 86, "controls: " .. #win.controls)
   local py = win.widgets.plateY
   py.plus.scripts.OnClick(py.plus)
   assert(ns.db.plateY == 26, "height: steps of 2")
@@ -641,19 +733,17 @@ test("unlocked with the focus frame: two plates, each keeps its own place", func
   assert(not M.visible(v2.plate), "switched off: no second plate")
 end)
 
-test("test builds: /lbf shots takes screenshots in boss fights, every 10 s, then switches off", function()
-  local ns = fresh()
+test("release: no screenshots of the test builds, an old switch is cleared", function()
+  local ns = fresh({ db = { shots = true } })
+  assert(ns.db.shots == nil, "cleared at login")
   local n = 0
   Screenshot = function() n = n + 1 end
   SlashCmdList.LASTBREATHFOREVER("shots")
-  assert(ns.db.shots == true)
+  assert(ns.db.shots == nil, "no such command")
   M.fire("ENCOUNTER_START", 592)
   M.target, M.hp = boss(), 1 M.fire("PLAYER_TARGET_CHANGED")
   fight(25, 0.01)
-  assert(n == 3, "25 s: three screenshots, got " .. n)
-  SlashCmdList.LASTBREATHFOREVER("shots")
-  M.tick(20, 0)
-  assert(n == 3 and ns.db.shots == nil, "off")
+  assert(n == 0, "no screenshots, got " .. n)
   Screenshot = nil
 end)
 
@@ -1005,6 +1095,20 @@ local function plateText(ns, token)
     if fs then return M.reveal(fs:GetText()) end
   end
 end
+
+test("target frame off: nothing in the middle, the target's nameplate still shows its seconds", function()
+  local ns = fresh({ db = { target = false, limit = 0 } })
+  local a = mob("a")
+  M.showPlate(1, a)
+  M.target, M.hp = a, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 20 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  assert(not shown(ns), "no target frame")
+  assert(plateText(ns, "nameplate1"), "the nameplate shows the seconds")
+  ns.db.target = true ns.Apply() M.tick(1, 0)
+  assert(shown(ns), "target frame back")
+end)
 
 test("nameplates switched off and on again: the ones in view are followed again", function()
   local ns = fresh({ db = { limit = 0 } })
@@ -1382,11 +1486,13 @@ test("a count that ends while its seconds are still being worked out: no warning
 end)
 
 local function settingsOf(db)
+  -- every plain value of the settings and of the focus's and the nameplates' own look
   local t = {}
-  for _, k in ipairs({ "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
-                       "allPlates", "plateSame", "warn", "plateAt", "plateY", "plateX", "language" }) do t[k] = tostring(db[k]) end
+  for k, v in pairs(db) do
+    if type(v) ~= "table" and k ~= "selftestBackup" then t[k] = tostring(v) end
+  end
   for _, g in ipairs({ "f", "p" }) do
-    for _, k in ipairs({ "scale", "icon", "tilde", "limit", "urgent", "elite" }) do t[g .. k] = tostring(db[g][k]) end
+    for k, v in pairs(db[g]) do t[g .. "." .. k] = tostring(v) end
   end
   return t
 end
@@ -1415,7 +1521,7 @@ test("/lbf selftest: every setting in turn, no errors, the player's settings com
   local b = selfTestFight(ns)
   SlashCmdList.LASTBREATHFOREVER("selftest")
   assert(ns.db.selftestBackup, "kept aside")
-  for _ = 1, 60 do b.hp = math.max(0.05, b.hp - 0.004) M.hp = b.hp M.hit(b) M.tick(1, 0) end
+  for _ = 1, 110 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
   local done = chatHas("self-test done")
   assert(done and done:find("No errors", 1, true) and done:find("in combat", 1, true), tostring(done))
   local n = tonumber(done:match("(%d+) of %d+ settings"))
@@ -1433,7 +1539,7 @@ test("/lbf selftest: an error is found and named after the setting it came from"
   local apply = ns.Apply
   ns.Apply = function(...) if ns.db.p.scale == 3 then error("bang") end return apply(...) end
   SlashCmdList.LASTBREATHFOREVER("selftest")
-  for _ = 1, 60 do b.hp = math.max(0.05, b.hp - 0.004) M.hp = b.hp M.hit(b) M.tick(1, 0) end
+  for _ = 1, 110 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
   UnitHealthPercent, ns.Apply = real, apply
   assert(chatHas("self-test done"))
   -- the game refusing an answer is named too (here: the seconds of the target with "10 min")
@@ -1448,7 +1554,7 @@ test("/lbf selftest cut off by a reload: the settings come back at the next logi
   local before = settingsOf(ns.db)
   SlashCmdList.LASTBREATHFOREVER("selftest")
   M.tick(3, 0)
-  assert(not sameSettings(before, settingsOf(ns.db)) or ns.db.selftestBackup, "in the middle")
+  assert(ns.db.selftestBackup, "in the middle: the settings are kept aside")
   local saved = LastBreathForeverDB
   ns = fresh({ db = saved })
   assert(chatHas("self-test was cut off"))
@@ -1488,15 +1594,362 @@ test("/lbf selftest covers every setting: a new setting needs its steps (or a re
     assert(keys[k] or ns.SELFTEST_SKIP[k], "setting '" .. k .. "' is not in /lbf selftest: add steps for it")
   end
   for _, k in ipairs(ns.LOOK) do assert(keys[k], "look '" .. k .. "' is not in /lbf selftest") end
+  -- what the steps really change: each step on a fresh copy of the settings
+  local function copy(t)
+    local c = {}
+    for k, v in pairs(t) do c[k] = type(v) == "table" and copy(v) or v end
+    return c
+  end
+  local base, changed = copy(ns.db), {}
+  for _, st in ipairs(ns.SelfTestSteps()) do
+    local d = copy(base)
+    st.fn(d)
+    for k, v in pairs(d) do if type(v) ~= "table" and base[k] ~= v then changed[k] = true end end
+    for _, g in ipairs({ "f", "p" }) do
+      for k, v in pairs(d[g]) do if base[g][k] ~= v then changed[g .. "." .. k] = true end end
+    end
+  end
+  for _, k in ipairs(ns.SELFTEST_KEYS) do assert(changed[k], "no step changes '" .. k .. "'") end
+  for _, g in ipairs({ "f.", "p." }) do
+    for _, k in ipairs(ns.LOOK) do
+      -- the nameplates have no execute line
+      assert(changed[g .. k] or g .. k == "p.execute", "no step changes " .. g .. k)
+    end
+  end
+end)
+
+test("/lbf selftest: a second start changes nothing; unlocking ends it; its steps show the target and walk the execute list", function()
+  local ns = fresh({ db = { target = false, scale = 2 } })
   local names = {}
-  for _, st in ipairs(ns.SelfTestSteps()) do names[#names + 1] = st.name end
-  local all = table.concat(names, "\n")
-  for _, k in ipairs(ns.SELFTEST_KEYS) do
-    assert(all:find(k, 1, true), "no step changes '" .. k .. "'")
+  for _, st in ipairs(ns.SelfTestSteps()) do
+    names[st.name] = true
+    local d = { target = false, f = {}, p = {} }
+    if st.name:find("^target%.") or st.name:find("^target%.execute=%-?%d+$") or st.name:find("^all frames") then
+      st.fn(d)
+      assert(d.target == true, st.name .. " leaves the target's seconds off")
+    end
   end
-  for _, prefix in ipairs({ "target.", "focus.", "plates." }) do
-    for _, k in ipairs(ns.LOOK) do assert(all:find(prefix .. k, 1, true), "no step for " .. prefix .. k) end
+  for _, v in ipairs(ns.EXECUTES) do assert(names["target.execute=" .. v] and names["focus.execute=" .. v], "no step execute=" .. v) end
+  for _, v in ipairs(ns.WARNS) do
+    assert(names["target.warn=" .. v] and names["focus.warn=" .. v] and names["plates.warn=" .. v], "no step warn=" .. v)
   end
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  M.tick(2, 0)
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  assert(M.chat[#M.chat]:find("already running", 1, true), M.chat[#M.chat])
+  assert(ns.db.selftestBackup.scale == 2 and ns.db.selftestBackup.target == false, "the player's settings stay kept aside")
+  ns.SetLocked(false, true)
+  M.tick(1, 0)
+  assert(ns.db.selftestBackup == nil and ns.db.scale == 2 and ns.db.target == false, "ended, settings back")
+  local said
+  for _, l in ipairs(M.chat) do if l:find("frames were unlocked", 1, true) then said = true end end
+  assert(said, "says why")
+end)
+
+test("show: the game not saying whether you are in a group shows everywhere", function()
+  local ns = fresh({ db = { showSolo = false, showParty = false, showRaid = false } })
+  IsInRaid = function() error("no answer") end
+  ns.CheckGroup() ns.Apply()
+  fight(20, 0.02)
+  assert(shown(ns), "unknown group: shown")
+end)
+
+test("/lbf selftest: not while the frames are unlocked; stop and start at once keeps one pace", function()
+  local ns = fresh()
+  ns.SetLocked(false, true)
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  assert(ns.db.selftestBackup == nil and M.chat[#M.chat]:find("lock the frames first", 1, true), M.chat[#M.chat])
+  ns.SetLocked(true, true)
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  M.tick(1, 0)
+  SlashCmdList.LASTBREATHFOREVER("selftest stop")
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  local t0 = M.now
+  for _ = 1, 400 do
+    if not ns.db.selftestBackup then break end
+    M.tick(1, 0)
+  end
+  assert(ns.db.selftestBackup == nil, "finished")
+  assert(M.now - t0 > #ns.SelfTestSteps() * 0.45, "one chain: " .. (M.now - t0) .. " s")
+end)
+
+test("1.1.0, focus and classes: execute line on the focus; paladins by class, mages not", function()
+  local ns = fresh({ db = { focus = true, execute = 20 } })
+  local f = mob("f")
+  M.focus = f
+  M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 20 do f.hp = f.hp - 0.02 M.hit(f) M.tick(1, 0) end
+  local line
+  for _, c in ipairs(ns.views[2].cells) do
+    if c.textE and M.visible(c.textE) then line = M.reveal(c.textE:GetText()) end
+  end
+  assert(line and line:match("^to 20%%: ~%d+ s$"), "focus execute line: " .. tostring(line))
+  ns = fresh({ setup = function(m) m.playerClass = "PALADIN" end })
+  assert(ns.ExecutePercent(-1) == 20, "paladin")
+  ns = fresh({ setup = function(m) m.playerClass = "MAGE" end })
+  assert(ns.ExecutePercent(-1) == 0, "mage")
+end)
+
+test("1.1.0, yellow and execute per frame: old one-for-all values carry over; the focus has its own line", function()
+  -- settings of 1.0.x: one yellow and one execute value, frames with their own tables
+  local ns = fresh({ db = { warn = 45, execute = 30, f = { scale = 2 }, p = { scale = 0.8 } } })
+  assert(ns.db.f.warn == 45 and ns.db.p.warn == 45, "yellow carried over")
+  assert(ns.db.f.execute == 30, "execute carried over")
+  ns = fresh({ db = { f = { warn = 7, execute = 42 } } })
+  assert(ns.db.f.warn == ns.DEFAULTS.warn and ns.db.f.execute == -1, "stray values go back")
+  -- the focus on its own settings: its own share, the target's off
+  ns = fresh({ db = { focus = true, focusSame = false, execute = 0 } })
+  ns.db.f.execute, ns.db.f.limit = 25, 0
+  ns.Apply()
+  local f = mob("f")
+  M.target, M.focus, M.hp = f, f, 1
+  M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 20 do f.hp = f.hp - 0.02 M.hp = f.hp M.hit(f) M.tick(1, 0) end
+  local function line(view)
+    for _, c in ipairs(view.cells) do
+      if c.textE and M.visible(c.textE) then return M.reveal(c.textE:GetText()) end
+    end
+  end
+  assert((line(ns.views[1])) == nil, "target: off, no line")
+  assert((line(ns.views[2]) or ""):match("^to 25%%: ~%d+ s$"), "focus: " .. tostring(line(ns.views[2])))
+  -- the window: each column steps its own value; the nameplates have yellow but no execute row
+  ns.ToggleOptions()
+  local w = ns.optionsWindow.widgets
+  assert(#w.leftRows == 23 and #w.rightRows == 23 and #w.plateRows == 20, "rows")
+  local plus = w.rightRows[19]
+  plus.scripts.OnClick(plus)
+  assert(ns.db.f.warn == 30 and ns.db.warn == 20 and ns.db.p.warn == 20, "focus yellow alone")
+  plus = w.plateRows[19]
+  plus.scripts.OnClick(plus)
+  assert(ns.db.p.warn == 30 and ns.db.warn == 20, "nameplate yellow alone")
+  plus = w.rightRows[22]
+  plus.scripts.OnClick(plus)
+  assert(ns.db.f.execute == 30 and ns.db.execute == 0, "focus execute alone")
+  -- the same setting on the same line in all three columns (the nameplates skip the execute row)
+  for i = 1, 20 do
+    local a, b, c = w.leftRows[i].point, w.rightRows[i].point, w.plateRows[i].point
+    if a and b and c and type(a[5]) == "number" and type(b[5]) == "number" and type(c[5]) == "number"
+      and a[2] == ns.optionsWindow then
+      assert(a[5] == b[5] and a[5] == c[5], "row " .. i .. " not level: " .. a[5] .. " " .. b[5] .. " " .. c[5])
+    end
+  end
+  assert(w.leftRows[10].point[5] == w.plateRows[10].point[5], "the icon row is level")
+  -- only the nameplates follow the target: its execute row is greyed, the yellow one live
+  ns.db.target, ns.db.focus, ns.db.plates, ns.db.allPlates, ns.db.plateSame = false, false, true, true, true
+  ns.RefreshOptions()
+  assert(w.leftRows[19]:IsEnabled() and not w.leftRows[22]:IsEnabled(), "execute greyed, yellow live")
+  ns.db.target, ns.db.plateSame = true, false
+  ns.RefreshOptions()
+  -- the "Show:" label greys with its boxes; every value field has one width
+  local gold, grey = w.leftRows[14].label.textColor, w.rightRows[14].label.textColor
+  assert(w.leftRows[15]:IsEnabled() and not w.rightRows[15]:IsEnabled(), "target live, focus follows")
+  assert(gold and grey and gold[1] ~= grey[1], "the label of a greyed column is grey")
+  assert(w.leftRows[1].point[4] == w.leftRows[22 - 1].point[4], "one place for the arrows")
+  assert(w.warn.field.w == w.execute.field.w and w.warn.field.w == w.plateY.field.w
+    and w.warn.field.w == w.plateAt.field.w, "one width for every value field")
+  -- every row ends before its column does (the third: where the rows of the last build ended)
+  assert(194 + 22 + 4 + w.warn.field.w + 4 + 22 <= 338, "the rows got longer")
+  assert(w.note.w <= 2 * 370 - 2 * 18 - 4, "the note stays beside the nameplate column")
+  -- counting off: its box stays live under the greyed column
+  w.plates.checked = false w.plates.scripts.OnClick(w.plates)
+  assert(w.plates:IsEnabled() and not w.plateRows[19]:IsEnabled(), "the box stays live")
+end)
+
+test("1.1.0, yellow per frame: the target yellow, the focus and the nameplate with theirs off stay white", function()
+  local ns = fresh({ db = { focus = true, focusSame = false, limit = 0, warn = 30 } })
+  ns.db.f.warn, ns.db.f.limit, ns.db.p.warn, ns.db.p.limit = 0, 0, 0, 90
+  ns.Apply()
+  local a = mob("a")
+  M.showPlate(1, a)
+  M.target, M.focus, M.hp = a, a, 1
+  M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 35 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end -- about 15 s left
+  local function yellow(view)
+    local seen, any = false, false
+    for _, c in ipairs(view.cells) do
+      if M.visible(c.textW) then seen = true end
+      if M.visible(c.textN) or M.visible(c.textW) or M.visible(c.textU) then any = true end
+    end
+    return seen, any
+  end
+  local y1, s1 = yellow(ns.views[1])
+  local y2, s2 = yellow(ns.views[2])
+  assert(s1 and y1, "target: yellow")
+  assert(s2 and not y2, "focus: white")
+  local y3, s3 = yellow(ns.plateViews.nameplate1)
+  assert(s3 and not y3, "nameplate: white")
+end)
+
+test("settings: a yellow that is not above the red is greyed and its tip says why", function()
+  local ns = fresh({ db = { urgent = 30, warn = 20 } })
+  ns.ToggleOptions(true)
+  local w = ns.optionsWindow.widgets.warn
+  local function tip(f)
+    f.scripts.OnEnter(f)
+    return GameTooltip.lines[#GameTooltip.lines]
+  end
+  local function grey() return w.value.textColor[1] < 0.9 end
+  assert(w.dead and grey(), "20 under 30: greyed")
+  for _, f in ipairs({ w.minus, w.plus, w.tipArea }) do
+    assert(tip(f) == ns.L.tipWarnDead, "the tip names the reason")
+  end
+  ns.db.warn = 30 ns.RefreshOptions()
+  assert(w.dead and grey(), "equal: still no yellow")
+  w.plus.scripts.OnClick(w.plus)
+  assert(ns.db.warn == 45 and not w.dead and not grey(), "45 over 30: live")
+  assert(tip(w.plus) == ns.L.tipWarn, "no extra line")
+  ns.db.warn = 0 ns.RefreshOptions()
+  assert(not w.dead and tip(w.tipArea) == ns.L.tipWarn, "off: nothing to explain")
+  ns.db.urgent, ns.db.warn = 0, 15 ns.RefreshOptions()
+  assert(not w.dead, "red off: the yellow works")
+end)
+
+test("settings: the lines between the columns are held by their left edge", function()
+  local ns = fresh({})
+  ns.ToggleOptions(true)
+  local w = ns.optionsWindow.widgets
+  for _, k in ipairs({ "sep", "sep2" }) do
+    local pts = w[k].points or { w[k].point }
+    for _, p in ipairs(pts) do
+      assert(p[1] == "TOPLEFT" or p[1] == "BOTTOMLEFT", k .. ": " .. tostring(p[1]))
+    end
+  end
+end)
+
+test("/lbf selftest: a backup of an older version comes back with every setting the frames need", function()
+  local old = { scale = 2, icon = true, tilde = true, limit = 300, urgent = 10, elite = false }
+  local ns = fresh({ db = { warn = 45, execute = 30,
+    selftestBackup = { warn = 45, execute = 30, f = old, p = { scale = 0.8, icon = false, tilde = false, limit = 30, urgent = 10, elite = false } } } })
+  if ns.db.selftestBackup then ns.SelfTestRecover() end
+  assert(ns.db.selftestBackup == nil, "restored")
+  assert(ns.db.f.warn == 45 and ns.db.p.warn == 45 and ns.db.f.execute == 30, "filled from the target's")
+  ns.ToggleOptions()
+  assert(ns.optionsWindow:IsShown(), "the window opens")
+end)
+
+test("1.1.0, unlocked: the sample shows where the execute line will stand; the buttons make room", function()
+  local ns = fresh({ db = { focus = true, focusSame = false, execute = 20 } })
+  ns.db.f.execute = 0
+  ns.SetLocked(false)
+  local t, f = ns.views[1], ns.views[2]
+  assert(M.visible(t.sampleE) and M.reveal(t.sampleE:GetText()) == "to 20%: ~8 s", "target sample: " .. tostring(t.sampleE:GetText()))
+  assert(not M.visible(f.sampleE), "focus: off, no sample line")
+  local low = ns.lockBtn.point[5]
+  assert(low < -5, "the buttons stand under the line: " .. low)
+  ns.db.execute = 0
+  ns.Apply()
+  assert(not M.visible(t.sampleE) and ns.lockBtn.point[5] == -5, "off: no line, the buttons back up")
+  -- stepping the setting in the window moves the sample at once
+  ns.ToggleOptions(true)
+  local plus = ns.optionsWindow.widgets.execute.plus
+  plus.scripts.OnClick(plus)
+  assert(ns.db.execute == 10 and M.visible(t.sampleE) and M.reveal(t.sampleE:GetText()) == "to 10%: ~8 s", "follows the stepper")
+  ns.SetLocked(true)
+  assert(not M.visible(t.sampleE), "locked: no sample")
+  -- the line stands under the seconds: from their left edge beside the icon, centred without it
+  local e = t.cells[1].textE
+  assert(e.point[1] == "TOPLEFT" and e.point[4] == 34 and t.sampleE.point[4] == 34, "beside the icon: under the seconds")
+  ns.db.icon = false
+  ns.Apply()
+  assert(e.point[1] == "TOP" and e.point[4] == 0 and t.sampleE.point[1] == "TOP", "no icon: centred")
+end)
+
+test("the red seconds are bigger and keep the game's font object: letters of every alphabet stay readable", function()
+  local ns = fresh()
+  local n = 0
+  for _, v in ipairs(ns.views) do
+    for _, c in ipairs(v.cells) do
+      n = n + 1
+      assert(c.textU.textScale == 1.25, "bigger")
+      for _, k in ipairs({ "textU", "textN", "textW", "textL", "textM" }) do
+        assert(not c[k].ownFontFile, k .. " got a font file of its own")
+      end
+    end
+  end
+  assert(n > 0)
+end)
+
+test("1.1.0, show boxes of the focus and the nameplates are their own", function()
+  local ns = fresh({ db = { focus = true, focusSame = false, limit = 0 } })
+  ns.db.f.showSolo, ns.db.f.limit = false, 0
+  ns.db.p.showParty = false
+  ns.Apply()
+  local a = mob("a")
+  M.showPlate(1, a)
+  M.target, M.focus, M.hp = a, a, 1
+  M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 20 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  assert(shown(ns) and plateText(ns, "nameplate1"), "alone: target and nameplate")
+  assert(not M.visible(ns.views[2].hud), "alone: no focus")
+  M.group = 4 M.fire("GROUP_ROSTER_UPDATE")
+  for _ = 1, 3 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  assert(M.visible(ns.views[2].hud), "party: focus")
+  assert(not plateText(ns, "nameplate1"), "party: no nameplate seconds")
+  assert(shown(ns), "party: target")
+end)
+
+test("1.1.0, settings window: the new controls write their settings; the target column stays live for a focus that follows it", function()
+  local ns = fresh({ db = { focus = true } })
+  ns.ToggleOptions()
+  local w = ns.optionsWindow.widgets
+  local function click(cb, v) cb:SetChecked(v) cb.scripts.OnClick(cb) end
+  local rows = w.leftRows
+  click(rows[12], false) assert(ns.db.units == false, "units box")
+  click(rows[15], false) assert(ns.db.showSolo == false, "solo box")
+  click(rows[16], false) assert(ns.db.showParty == false, "party box")
+  click(rows[17], false) assert(ns.db.showRaid == false, "raid box")
+  w.execute.plus.scripts.OnClick(w.execute.plus)
+  assert(ns.db.execute == 0, "execute: by class -> off")
+  for _ = 1, 10 do w.execute.plus.scripts.OnClick(w.execute.plus) end
+  assert(ns.db.execute == 35 and not w.execute.plus:IsEnabled(), "execute: up to 35 %")
+  -- the same boxes of the focus and of the nameplates write their own settings
+  click(w.sameAs, false)
+  click(w.rightRows[12], false) click(w.rightRows[15], false)
+  assert(ns.db.f.units == false and ns.db.f.showSolo == false, "focus boxes")
+  click(w.plateRows[12], true) click(w.plateRows[17], false)
+  assert(ns.db.p.units == true and ns.db.p.showRaid == false, "nameplate boxes")
+  ns.db.units, ns.db.showSolo, ns.db.showRaid = true, true, true
+  click(w.rightRows[12], true) click(w.plateRows[17], true)
+  assert(ns.db.f.units == true and ns.db.p.showRaid == true and ns.db.units == true, "each its own table")
+  click(w.sameAs, true)
+  click(w.showTarget, false)
+  assert(ns.db.target == false and not M.visible(ns.hud), "target's seconds off")
+  assert(rows[12]:IsEnabled(), "the focus follows the target: its column stays live")
+  click(w.sameAs, false)
+  assert(not rows[12]:IsEnabled(), "nothing follows: greyed")
+  click(w.plates, false)
+  assert(ns.db.plates == false and not w.allPlates:IsEnabled(), "counting off: the nameplate column greys")
+  assert(M.visible(w.platesOff) and w.platesOff:GetText() == ns.L.warnNoCount, "the column says what switched it off")
+end)
+
+test("1.1.0, unlock: the window's button closes the window; the buttons to lock show also with the target's seconds off", function()
+  local ns = fresh({ db = { target = false } })
+  ns.ToggleOptions()
+  local win, lock = ns.optionsWindow, ns.optionsWindow.widgets.lock
+  assert(lock.tipTitle == ns.L.optUnlock)
+  lock.scripts.OnClick(lock)
+  assert(not ns.db.locked and not win:IsShown(), "unlocked, window out of the way")
+  assert(M.visible(ns.hud) and M.visible(ns.lockBtn), "the target's place and the Lock button show")
+  assert(lock.tipTitle == ns.L.optLock, "the tooltip follows the label")
+  ns.SetLocked(true, true)
+  assert(not M.visible(ns.hud), "locked: the target's seconds are off again")
+end)
+
+test("1.1.0, /lbf: a word that is no command lists the commands; data of test builds is dropped", function()
+  local ns = fresh({ db = { probeLog = { "x" }, probeBar = { statusBarOk = 1 } } })
+  assert(ns.db.probeLog == nil and ns.db.probeBar == nil)
+  local n = #M.chat
+  SlashCmdList.LASTBREATHFOREVER("unlok")
+  assert(#M.chat > n and not ns.optionsWindow, "help, no window")
+  assert(ns.db.locked)
+  SlashCmdList.LASTBREATHFOREVER("selftest   stop")
+  assert(M.chat[#M.chat]:find("not running", 1, true), M.chat[#M.chat])
+  SlashCmdList.LASTBREATHFOREVER("")
+  assert(ns.optionsWindow and ns.optionsWindow:IsShown(), "/lbf alone opens the settings")
 end)
 
 for _, t in ipairs(tests) do

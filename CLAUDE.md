@@ -27,6 +27,9 @@ screen, commands) -> Options.lua (settings window) -> SelfTest.lua (`/lbf selfte
   steps in `SelfTest.lua` (a flip, every choice of a list, the ends of a range, and a combination
   where it is likely to break); a test fails for a setting in `DEFAULTS` or `LOOK` without steps.
   Settings left out on purpose go into `SKIP` with the reason.
+- **Who tests a fix** (owner, 11 Dec): a finding is tested again after its fix by the one who
+  found it; a change of our own is tested by an independent agent that did not write it. Only
+  then the build goes to the owner.
 - Run the tests after every change: `lua5.1 tests/run.lua` must end with `0 failed`.
 - After every change, hand the owner a test zip built from the committed state:
   `git archive --format=zip --prefix=LastBreathForever/ -o LastBreathForever-<version>-<hash>.zip HEAD -- . ':!tests' ':!tools' ':!docs' ':!.gitignore' ':!.github' ':!.pkgmeta' ':!.gitattributes' ':!CURSEFORGE.md' ':!CLAUDE.md'`

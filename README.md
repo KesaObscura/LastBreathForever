@@ -32,22 +32,27 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
   percent; in a group or on a boss also after about 10 s, because the first seconds of a pull say
   too little. Meanwhile a dim icon shows that the addon is counting.
 - **Joined late?** A target that was already hurt gets its seconds too, a little later: once it
-  has lost some more health.
+  has lost some more health. Only an enemy that is first hit below 20 % of its health gets none.
 - **Follows enemies by their nameplates**, also while they are not your target: take one into
   your target and its seconds are there at once. Bosses and adds alike, also in dungeons.
 - **Time to die on nameplates**: small seconds at every enemy that is being hit, also the
   target's and the focus's: see which mob of a pull goes down first. The same enemy shows the
   same number everywhere. Only for the last 30 s by default (up to 1:30), over the left end
   of the nameplate (or right of it, above it or left of it); size, place and the rest can be set.
-- **Yellow, then red**: yellow from about 20 s (one setting for all frames), then bigger red
+- **Yellow, then red**: yellow from about 20 s (set per frame), then bigger red
   numbers for the last seconds.
 - **Last seconds in red**: from 5 s up to a minute before the end (10 s by default), for the
   cooldowns, trinkets and potions you keep for the finish.
+- **Time to execute**: a small line under the seconds of your target and your focus,
+  "to 20%: ~12 s": how long until the enemy is down to 20 % of its health (Execute, Hammer of
+  Wrath) or to another share you choose (10 to 35 %). On for warriors and paladins by default.
 - **Focus frame** (optional): a second frame with the seconds of your focus, with the target
   frame's settings or its own. **Healers**: put the boss in your focus, and its seconds stay on
   screen while an ally is your target.
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left, or always.
-- **Only elites and bosses**, size, icon, the "~" before the seconds, position: settings in three columns, target, focus and nameplates.
+- **Only elites and bosses**, size, icon, the "~" before the seconds, plain numbers ("6" instead of "6 s"), position: settings in three columns, target, focus and nameplates.
+- **Only the nameplates?** Untick "Show seconds" for the target; the target's nameplate still shows its seconds.
+- **Show**: Solo, In a party, In a raid, for each of target, focus and nameplates.
 - **9 languages**: English, Deutsch, Español (EU and AL), Français, Русский, 한국어, Português,
   简体中文, 繁體中文. The addon follows your game language, or choose one in the settings.
 
@@ -60,7 +65,7 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
 | `/lbf lock` | Locks them in place (a fight locks them too) |
 | `/lbf reset` | Puts them back in the middle of the screen |
 | `/lbf check` | Shows what the game answered in the last fights (for bug reports) |
-| `/lbf selftest` | Tries every setting for about 45 seconds and lists any error (`/lbf selftest stop` ends it) |
+| `/lbf selftest` | Tries every setting for about 75 seconds and lists any error (`/lbf selftest stop` ends it) |
 | `/lbf help` | Lists the commands |
 
 ## FAQ

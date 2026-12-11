@@ -6,8 +6,8 @@ local _, ns = ...
 do
   local STEP = 0.5 -- seconds per step: a full update of the seconds and a few frames
   -- what a step may change (unlocking the frames is left out: it moves things under the mouse)
-  local KEYS = { "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
-    "allPlates", "plateSame", "warn", "plateAt", "plateY", "plateX", "language" }
+  local KEYS = { "scale", "icon", "tilde", "units", "limit", "urgent", "elite", "focus", "focusSame", "plates",
+    "allPlates", "plateSame", "warn", "execute", "target", "showSolo", "showParty", "showRaid", "plateAt", "plateY", "plateX", "language" }
   -- settings no step changes, on purpose
   local SKIP = { locked = true, platePlace2 = true }
   ns.SELFTEST_KEYS, ns.SELFTEST_SKIP = KEYS, SKIP
@@ -42,12 +42,27 @@ do
     local steps = {}
     local function add(name, fn) steps[#steps + 1] = { name = name, fn = fn } end
     -- the five settings of one frame; on() makes that frame show with its own settings
-    local function frame(prefix, cfg, on, limits)
+    local function frame(prefix, cfg, on, limits, plate)
+      for _, v in ipairs(ns.WARNS) do
+        add(prefix .. ".warn=" .. v, function(db) on(db) cfg(db).warn = v end)
+      end
+      -- yellow at or under the red: only white and red
+      add(prefix .. ".warn under the red", function(db) on(db) cfg(db).urgent, cfg(db).warn = 30, 15 end)
+      if not plate then
+        for _, v in ipairs(ns.EXECUTES) do
+          add(prefix .. ".execute=" .. v, function(db) on(db) cfg(db).execute = v end)
+        end
+      end
       add(prefix .. ".scale=0.5", function(db) on(db) cfg(db).scale = 0.5 end)
       add(prefix .. ".scale=3", function(db) on(db) cfg(db).scale = 3 end)
       add(prefix .. ".icon flipped", function(db) on(db) cfg(db).icon = not cfg(db).icon end)
       add(prefix .. ".tilde flipped", function(db) on(db) cfg(db).tilde = not cfg(db).tilde end)
+      add(prefix .. ".units flipped", function(db) on(db) cfg(db).units = not cfg(db).units end)
+      add(prefix .. ".units and tilde off", function(db) on(db) cfg(db).units, cfg(db).tilde = false, false end)
       add(prefix .. ".elite flipped", function(db) on(db) cfg(db).elite = not cfg(db).elite end)
+      for _, k in ipairs({ "showSolo", "showParty", "showRaid" }) do
+        add(prefix .. "." .. k .. " flipped", function(db) on(db) cfg(db)[k] = not cfg(db)[k] end)
+      end
       for _, v in ipairs(limits) do
         add(prefix .. ".limit=" .. v, function(db) on(db) cfg(db).limit = v end)
       end
@@ -55,19 +70,21 @@ do
         add(prefix .. ".urgent=" .. v, function(db) on(db) cfg(db).urgent = v end)
       end
     end
-    frame("target", function(db) return db end, function() end, ns.LIMITS)
+    frame("target", function(db) return db end, function(db) db.target = true end, ns.LIMITS)
     frame("focus", function(db) return db.f end,
       function(db) db.focus, db.focusSame = true, false end, ns.LIMITS)
     frame("plates", function(db) return db.p end,
-      function(db) db.plates, db.allPlates, db.plateSame = true, true, false end, ns.PLATE_LIMITS)
+      function(db) db.plates, db.allPlates, db.plateSame = true, true, false end, ns.PLATE_LIMITS, true)
     for _, k in ipairs({ "focus", "focusSame", "plates", "allPlates", "plateSame" }) do
       add(k .. " flipped", function(db) db[k] = not db[k] end)
     end
-    for _, v in ipairs(ns.WARNS) do
-      add("warn=" .. v, function(db) db.warn = v end)
-    end
-    -- yellow at or under the red: only white and red
-    add("warn under the red", function(db) db.urgent, db.warn = 30, 15 end)
+    add("target flipped", function(db) db.target = not db.target end)
+    add("target off, focus and nameplates on", function(db) db.target, db.focus, db.plates, db.allPlates = false, true, true, true end)
+    -- the focus following the target shows the target's execute line
+    add("execute=20 focus as the target", function(db) db.target, db.focus, db.focusSame, db.execute = true, true, true, 20 end)
+    -- the execute line with the long "~2:30" times, without the "~", and on its own focus look
+    add("execute=35 limit=always tilde off", function(db) db.target, db.execute, db.limit, db.tilde = true, 35, 0, false end)
+    add("execute=20 own focus", function(db) db.focus, db.focusSame, db.f.execute, db.f.scale = true, false, 20, 2 end)
     local function plates(db) db.plates, db.allPlates = true, true end
     for _, at in ipairs(ns.PLATE_AT) do
       add("plateAt=" .. at, function(db) plates(db) db.plateAt = at end)
@@ -82,7 +99,7 @@ do
     end
     -- where trouble is most likely: everything on at once, at the ends of the ranges
     local function all(db, own)
-      db.focus, db.plates, db.allPlates = true, true, true
+      db.target, db.focus, db.plates, db.allPlates = true, true, true, true
       db.focusSame, db.plateSame = not own, not own
     end
     add("all frames smallest, always, red 60 s", function(db)
@@ -110,6 +127,10 @@ do
     add("nameplates left, far up and left, smallest, follow the target", function(db)
       all(db, false)
       db.plateAt, db.plateY, db.plateX, db.scale = "LEFT", ns.PLATE_Y, -ns.PLATE_X, 0.5
+    end)
+    add("all frames only in a raid", function(db)
+      all(db, true)
+      for _, c in ipairs({ db, db.f, db.p }) do c.showSolo, c.showParty, c.showRaid = false, false, true end
     end)
     add("nameplates counted but not shown", function(db)
       db.plates, db.allPlates = true, false
@@ -170,6 +191,12 @@ do
     run.i = run.i + 1
     local step = run.steps[run.i]
     if not step then return Finish(false) end
+    -- unlocked meanwhile: no seconds on screen, nothing more to test
+    if not db.locked then
+      ns.Print("self-test: the frames were unlocked.")
+      run.i = run.i - 1
+      return Finish(true)
+    end
     if run.i > 1 and (run.i - 1) % 10 == 0 then
       ns.Print("self-test: %d of %d ...", run.i - 1, #run.steps)
     end
@@ -179,7 +206,9 @@ do
     if ok then ok, err = pcall(Language, db) end
     if not ok then Note(err) end
     if ns.ForceCycle then ns.ForceCycle() end
-    C_Timer.After(STEP, Next)
+    -- a test stopped and started again meanwhile: the old chain ends here
+    local mine = run
+    C_Timer.After(STEP, function() if run == mine then Next() end end)
   end
 
   function ns.SelfTest(stop)
@@ -189,6 +218,8 @@ do
     end
     if run then ns.Print("self-test is already running (/lbf selftest stop).") return end
     local db = ns.db
+    -- unlocked frames show no seconds: nothing would be tested
+    if not db.locked then ns.Print("self-test: lock the frames first (/lbf lock).") return end
     db.selftestBackup = Save(db)
     run = { steps = Steps(), i = 0, errors = {}, seen = {}, start = GetTime(),
       combat = InCombatLockdown and InCombatLockdown() == true }
@@ -217,6 +248,12 @@ do
     if run or not db or type(db.selftestBackup) ~= "table" then return end
     Restore(db, db.selftestBackup)
     db.selftestBackup = nil
+    -- a backup of an older version: settings it does not know start from the target's
+    for _, g in ipairs({ db.f, db.p }) do
+      for _, k in ipairs(ns.LOOK) do
+        if g[k] == nil then g[k] = db[k] end
+      end
+    end
     pcall(Language, db)
     ns.Print("self-test was cut off: your settings are back.")
   end

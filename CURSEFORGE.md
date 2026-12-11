@@ -12,13 +12,14 @@ Last Breath Forever is a time to die addon for WoW Forever: a small frame next t
 
 - **About how many seconds your target has left**, worked out from how fast it has been losing health in this fight. Always "about", never exact: when the damage changes a lot (a burn phase, the group arriving late), the number follows with a delay. In the last part of a fight it is close.
 - **No number is better than a wrong one.** The seconds appear once the target has lost a few percent; in a group or on a boss also after about 10 s, because the first seconds of a pull say too little. Meanwhile a **dim icon** shows that the addon is counting.
-- **Joined late?** A boss you take into your target at 50 %, the next mob of a pull: it gets its seconds too, a little later, once it has lost some more health.
+- **Joined late?** A boss you take into your target at 50 %, the next mob of a pull: it gets its seconds too, a little later, once it has lost some more health. Only an enemy that is first hit below 20 % of its health gets none.
 - **Time to die on nameplates:** small seconds above every enemy that is being hit, also above your target and your focus: see which mob of a pull goes down first and where to put the next cast. The same enemy shows the same number everywhere. Only for the last 30 s by default (up to 1:30), over the left end of the nameplate by default, or right of it, above it or left of it, moved to fit your nameplate addon.
 - **Boss and adds at the same time:** every enemy with a nameplate is counted from its first hit, also while it is not your target. Switch from an add to the boss and back, and the seconds are there at once. Needs the enemy nameplates switched on.
 
 ![Seconds above every enemy of a dungeon pull](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/every-enemy-of-the-pull.png)
 
 - **Yellow, then red**: the seconds turn yellow from about 20 s left, then bigger and red in the last seconds (from 5 s up to a minute before the end, 10 s by default), for the cooldowns, trinkets and potions you keep for the finish.
+- **Time to execute**: a small line under the seconds of your target and your focus, **"to 20%: ~12 s"**: how long until the enemy is down to 20 % of its health, for Execute or Hammer of Wrath, or to another share you choose (10 to 35 %). On for warriors and paladins by default; every other class can switch it on in the settings.
 - **Longer fights read easily:** "~2:30" above 90 s, "~12 min" above 10 minutes.
 
 ![White, then yellow, then big and red in the last seconds](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/white-yellow-red-last-seconds.png)
@@ -37,9 +38,13 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left (5 minutes by default), or always.
 - **Last seconds in red**: off, 5, 10, 15, 20, 30 or 45 s, or 1 min.
-- **Yellow before the red** (all frames): off, 15, 20, 30 or 45 s, or 1 min.
-- **Only elites and bosses**, **size**, **icon**, the **"~"** before the seconds (on by default: the seconds are an estimate).
-- **Nameplates:** count enemies that are not your target, seconds at every nameplate, their own size and rules (from 30 s, 1 min or 1:30), above, right or left of the nameplate, moved up, down, left or right to fit your nameplate addon.
+- **Yellow before the red** (target, focus and nameplates each on their own): off, 15, 20, 30 or 45 s, or 1 min.
+- **Time to execute** (target and focus, each on their own): by class (20 % for warriors and paladins), off, or 10, 15, 20, 25, 30 or 35 %.
+- **Only elites and bosses**, **size**, **icon**, the **"~"** before the seconds (on by default: the seconds are an estimate), the **"s"** after them (off: "6" instead of "6 s").
+- **Show seconds** for the target: off keeps only the nameplates and the focus; the target is still counted, so its nameplate shows its seconds.
+- **Show**: Solo, In a party, In a raid, for each of target, focus and nameplates.
+- **Nameplates:** seconds at every nameplate, their own size and rules (from 30 s, 1 min or 1:30), above, right or left of the nameplate, moved up, down, left or right to fit your nameplate addon.
+- **Count every enemy with a nameplate**: a new target shows its seconds at once; off, only your target and focus are counted.
 - **Language**: your game's language or any of the 9; the window opens where you left it.
 - Unlock the frames to drag them anywhere; a fight locks them again.
 
@@ -53,7 +58,7 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 | `/lbf unlock` / `/lbf lock` | move the frames / lock them |
 | `/lbf reset` | put the frames back in the middle of the screen |
 | `/lbf check` | what the game answered in the last fights, for bug reports |
-| `/lbf selftest` | tries every setting for about 45 seconds and lists any error with the setting it came from; your settings come back (`/lbf selftest stop` ends it) |
+| `/lbf selftest` | tries every setting for about 75 seconds and lists any error with the setting it came from; your settings come back (`/lbf selftest stop` ends it) |
 | `/lbf help` | list the commands |
 
 ## FAQ
@@ -72,11 +77,11 @@ Switch on the enemy nameplates: Last Breath Forever shows the seconds at every e
 
 ### Does it work in raids?
 
-It is made for every fight in WoW Forever, raids included; raids open on 9 December, so tell us how your first raid goes.
+It is made for every fight in WoW Forever, raids included. Tell us how the seconds did on your raid bosses: write in the comments and add the lines of `/lbf check`.
 
 ### Which addon helps me time Execute or a finisher in WoW Forever?
 
-Last Breath Forever shows about how many seconds the target has left and turns them yellow, then big and red, in the last seconds: keep Execute, Hammer of Wrath, a trinket or a potion for the finish.
+Last Breath Forever: a small line under the seconds of your target shows how long until it is down to 20 % ("to 20%: ~12 s"), the share for Execute and Hammer of Wrath; on for warriors and paladins, and any class can switch it on with its own share. The seconds to death turn yellow, then big and red, at the end: keep the trinket or the potion for the finish.
 
 ### Is it exact?
 
@@ -100,7 +105,7 @@ Switch on the enemy nameplates in the game (the settings window says when they a
 
 ### The numbers of a big pull sit on top of each other.
 
-Right of the nameplate (the default for new installs) keeps every number in the row of its own enemy. When the game's nameplates themselves overlap in a big pull, their numbers overlap too: smaller seconds or "Show from: 30 s" help.
+Every number stands at its own enemy's nameplate (by default over the left end of it; "Right" and "Above" are in the settings). When the game's nameplates themselves overlap in a big pull, their numbers overlap too: smaller seconds or "Show from: 30 s" help.
 
 ### Does it need other addons?
 

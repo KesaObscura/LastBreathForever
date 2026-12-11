@@ -15,7 +15,10 @@ function M.secret(v)
 end
 function M.reveal(v) if SECRET[v] ~= nil then return SECRET[v] end return v end
 function issecretvalue(v) return SECRET[v] ~= nil end
-local rawformat = M.rawformat or string.format
+-- the game's own string.format, kept across the reloads of this file (wrapped once, not once more
+-- per reload)
+RAW_STRING_FORMAT = RAW_STRING_FORMAT or string.format
+local rawformat = RAW_STRING_FORMAT
 M.rawformat = rawformat
 string.format = function(fmt, ...)
   local n, a, secret = select("#", ...), { ... }, false
@@ -111,6 +114,11 @@ M.group = 0
 function GetNumGroupMembers() return M.group end
 function UnitClassification(u) local m = mob(u) return m and m.class or "normal" end
 function UnitLevel(u) local m = mob(u) return m and m.level or 1 end
+M.playerClass = "PRIEST"
+M.raid = false -- in a raid group; M.group > 0 without it: a party
+function IsInRaid() return M.raid end
+function IsInGroup() return M.raid or M.group > 0 end
+function UnitClass(u) if u == "player" then return "Class", M.playerClass end end
 function UnitIsUnit(a, b)
   local x, y = mob(a), mob(b)
   local r = x ~= nil and x == y
@@ -132,6 +140,10 @@ local function new(kind, parent)
   M.frames[#M.frames + 1] = o
   return o
 end
+function methods:SetTextScale(x) self.textScale = x end
+function methods:SetFont() self.ownFontFile = true end
+function methods:GetFont() return "Fonts\\FRIZQT__.TTF", 20, "OUTLINE" end
+function methods:SetTextColor(r, g, b) self.textColor = { r, g, b } end
 function methods:SetText(t)
   if t ~= nil and type(t) ~= "string" and SECRET[t] == nil then error("SetText wants a string") end
   self.text = t
