@@ -611,13 +611,14 @@ Build = function()
   local sep = win:CreateTexture(nil, "ARTWORK")
   sep:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
   Thin(sep, true)
-  sep:SetPoint("TOP", win, "TOPLEFT", COL, top - 22)
-  sep:SetPoint("BOTTOM", nline, "TOP", 0, 4) -- the middle of that line is the column edge
+  -- held by its left edge: a line held by its middle can fall between two screen pixels
+  sep:SetPoint("TOPLEFT", win, "TOPLEFT", COL, top - 22)
+  sep:SetPoint("BOTTOMLEFT", nline, "TOP", 0, 4) -- the middle of that line is the column edge
   local sep2 = win:CreateTexture(nil, "ARTWORK")
   sep2:SetColorTexture(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.6)
   Thin(sep2, true)
-  sep2:SetPoint("TOP", win, "TOPLEFT", 2 * COL, top - 22)
-  sep2:SetPoint("BOTTOM", win, "TOPLEFT", 2 * COL, y + 4)
+  sep2:SetPoint("TOPLEFT", win, "TOPLEFT", 2 * COL, top - 22)
+  sep2:SetPoint("BOTTOMLEFT", win, "TOPLEFT", 2 * COL, y + 4)
 
   -- footer across both columns: the language (left), placing the frames (right)
   local fline = win:CreateTexture(nil, "ARTWORK")
@@ -667,7 +668,7 @@ Build = function()
   control(lang, langTip, lock, reset)
   win:SetHeight(-(y - 22 - 16))
   win.widgets = { show = show, sameAs = sameAs, lang = lang, lock = lock, reset = reset,
-    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute, note = note, showTarget = showTarget, platesOff = platesOff,
+    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute, note = note, sep = sep, sep2 = sep2, showTarget = showTarget, platesOff = platesOff,
     leftRows = leftRows, rightRows = rightRows }
   ns.optionsWindow = win
 end

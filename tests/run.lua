@@ -1809,6 +1809,18 @@ test("settings: a yellow that is not above the red is greyed and its tip says wh
   assert(not w.dead, "red off: the yellow works")
 end)
 
+test("settings: the lines between the columns are held by their left edge", function()
+  local ns = fresh({})
+  ns.ToggleOptions(true)
+  local w = ns.optionsWindow.widgets
+  for _, k in ipairs({ "sep", "sep2" }) do
+    local pts = w[k].points or { w[k].point }
+    for _, p in ipairs(pts) do
+      assert(p[1] == "TOPLEFT" or p[1] == "BOTTOMLEFT", k .. ": " .. tostring(p[1]))
+    end
+  end
+end)
+
 test("/lbf selftest: a backup of an older version comes back with every setting the frames need", function()
   local old = { scale = 2, icon = true, tilde = true, limit = 300, urgent = 10, elite = false }
   local ns = fresh({ db = { warn = 45, execute = 30,
