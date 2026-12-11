@@ -449,6 +449,32 @@ test("execute line: an enemy first hit below the share gets none", function()
   assert(not exe(ns), "first hit at 25 %, share 30 %")
 end)
 
+test("show in: raids only hides everything outside a raid; unlocked frames still show", function()
+  local ns = fresh({ db = { where = "raid" } })
+  fight(20, 0.02)
+  assert(not shown(ns), "open world: hidden")
+  M.instance = "party" M.fire("PLAYER_ENTERING_WORLD") M.tick(1, 0)
+  assert(not shown(ns), "dungeon: still hidden")
+  ns.db.where = "group" ns.Apply() M.tick(1, 0)
+  hitFor(8, 0.02)                                 -- a loading screen starts the count anew
+  assert(shown(ns), "dungeons and raids: shown in a dungeon")
+  M.instance = "none" M.fire("PLAYER_ENTERING_WORLD")
+  assert(not M.visible(ns.hud), "open world again: hidden")
+  ns.SetLocked(false, true)
+  assert(M.visible(ns.hud), "unlocked: shown to be placed")
+end)
+
+test("plain numbers: '6' without the unit, also on the execute line; minutes keep theirs", function()
+  local ns = fresh({ db = { units = false, execute = 20 } })
+  fight(20, 0.02)                                 -- 60 %: 30 s left, 20 s to 20 %
+  local c = cell(ns)
+  local txt = M.reveal(anyText(c):GetText())
+  assert(txt:match("^~%d+$"), "no unit: " .. txt)
+  assert(exe(ns):match("^to 20%%: ~%d+$"), "execute line: " .. exe(ns))
+  ns.db.tilde = false ns.Apply() hitFor(1, 0.02)
+  assert(M.reveal(anyText(cell(ns)):GetText()):match("^%d+$"), "no tilde, no unit")
+end)
+
 test("execute setting: a stray value goes back to 'by class'", function()
   local ns = fresh({ db = { execute = 42 } })
   assert(ns.db.execute == -1)
@@ -579,7 +605,7 @@ test("settings: every control has a tooltip, also the greyed-out ones", function
   ns.ToggleOptions()
   local win = ns.optionsWindow
   assert(win and win:IsShown())
-  assert(#win.controls == 61, "controls: " .. #win.controls)
+  assert(#win.controls == 68, "controls: " .. #win.controls)
   local py = win.widgets.plateY
   py.plus.scripts.OnClick(py.plus)
   assert(ns.db.plateY == 26, "height: steps of 2")
@@ -1094,6 +1120,20 @@ local function plateText(ns, token)
   end
 end
 
+test("target frame off: nothing in the middle, the target's nameplate still shows its seconds", function()
+  local ns = fresh({ db = { target = false, limit = 0 } })
+  local a = mob("a")
+  M.showPlate(1, a)
+  M.target, M.hp = a, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 20 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  assert(not shown(ns), "no target frame")
+  assert(plateText(ns, "nameplate1"), "the nameplate shows the seconds")
+  ns.db.target = true ns.Apply() M.tick(1, 0)
+  assert(shown(ns), "target frame back")
+end)
+
 test("nameplates switched off and on again: the ones in view are followed again", function()
   local ns = fresh({ db = { limit = 0 } })
   local a, b = mob("a"), mob("b")
@@ -1503,7 +1543,7 @@ test("/lbf selftest: every setting in turn, no errors, the player's settings com
   local b = selfTestFight(ns)
   SlashCmdList.LASTBREATHFOREVER("selftest")
   assert(ns.db.selftestBackup, "kept aside")
-  for _ = 1, 60 do b.hp = math.max(0.05, b.hp - 0.004) M.hp = b.hp M.hit(b) M.tick(1, 0) end
+  for _ = 1, 80 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
   local done = chatHas("self-test done")
   assert(done and done:find("No errors", 1, true) and done:find("in combat", 1, true), tostring(done))
   local n = tonumber(done:match("(%d+) of %d+ settings"))
@@ -1521,7 +1561,7 @@ test("/lbf selftest: an error is found and named after the setting it came from"
   local apply = ns.Apply
   ns.Apply = function(...) if ns.db.p.scale == 3 then error("bang") end return apply(...) end
   SlashCmdList.LASTBREATHFOREVER("selftest")
-  for _ = 1, 60 do b.hp = math.max(0.05, b.hp - 0.004) M.hp = b.hp M.hit(b) M.tick(1, 0) end
+  for _ = 1, 80 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
   UnitHealthPercent, ns.Apply = real, apply
   assert(chatHas("self-test done"))
   -- the game refusing an answer is named too (here: the seconds of the target with "10 min")

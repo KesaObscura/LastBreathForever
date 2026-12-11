@@ -35,6 +35,7 @@ ns.PLATE_AT = { "TOP", "RIGHT", "LEFT" } -- above, right or left of the nameplat
 ns.PLATE_Y, ns.PLATE_X = 60, 100 -- the offsets go from minus to plus this
 ns.PLATE_LIMITS = { 30, 60, 90 } -- above nameplates: seconds only, up to 1:30
 ns.URGENTS = { 0, 5, 10, 15, 20, 30, 45, 60 } -- "Last seconds in red": 0 = off
+ns.WHERES = { "all", "group", "raid" } -- "Show in": everywhere, dungeons and raids, raids only
 ns.EXECUTES = { -1, 0, 10, 15, 20, 25, 30, 35 } -- "Time to execute", one value for target and focus
 ns.WARNS = { 0, 15, 20, 30, 45, 60 } -- "Yellow before the red", one value for all frames: 0 = off
 -- longer times read as minutes: "~2:30" (to 10 s) from LONG s up, "~12 min" from MINUTES s up
@@ -47,6 +48,9 @@ local DEFAULTS = {
   scale = 1,       -- size of the seconds and the icon
   icon = true,
   tilde = true,    -- "~" before the seconds (they are an estimate)
+  units = true,    -- "s" after the seconds ("6" instead of "6 s" when off; "2:30" and "12 min" stay)
+  target = true,   -- the target frame (off: the target is still counted for its nameplate)
+  where = "all",   -- where the seconds show: "all", "group" (dungeons and raids), "raid"
   limit = 300,     -- seconds: show from here down (0 = always)
   urgent = 10,     -- seconds: red from here down (0 = off)
   elite = false,   -- only elite, rare and boss targets
@@ -65,7 +69,7 @@ local DEFAULTS = {
   language = "auto", -- "auto" = the game's language, else one of ns.LANGUAGES
 }
 ns.DEFAULTS = DEFAULTS
-ns.LOOK = { "scale", "icon", "tilde", "limit", "urgent", "elite" } -- what each frame can have of its own
+ns.LOOK = { "scale", "icon", "tilde", "units", "limit", "urgent", "elite" } -- what each frame can have of its own
 
 local db
 local function Print(fmt, ...)
@@ -162,6 +166,7 @@ local function InitDB()
   if not InList(ns.PLATE_AT, db.plateAt) then db.plateAt = DEFAULTS.plateAt end
   if not InList(ns.WARNS, db.warn) then db.warn = DEFAULTS.warn end
   if not InList(ns.EXECUTES, db.execute) then db.execute = DEFAULTS.execute end
+  if not InList(ns.WHERES, db.where) then db.where = DEFAULTS.where end
   look(db.p, ns.PLATE_LIMITS)
   db.onPlate = nil -- an option of a test build
   local known = db.language == "auto"
@@ -643,6 +648,7 @@ local PLATE_POINTS = { TOP = { "BOTTOM", "TOP" }, RIGHT = { "LEFT", "RIGHT" }, L
 
 -- a text format with or without the "~" in front (every format starts with it)
 local function Fmt(fmt, cfg)
+  if cfg.units == false and fmt == L.fmtSec then fmt = "~%.0f" end
   if cfg.tilde then return fmt end
   return (fmt:gsub("^~", ""))
 end
@@ -857,14 +863,29 @@ end
 -- the seconds above other enemies' nameplates: one small frame per nameplate, made when needed
 local plateViews = {} -- [nameplate token] = view
 
+-- "Show in": false outside the places chosen (looked up on every loading screen)
+local whereOk = true
+local function CheckWhere()
+  whereOk = true
+  if db.where == "all" then return end
+  local ok, _, kind = pcall(IsInInstance)
+  if not ok or IsSecret(kind) or type(kind) ~= "string" then return end
+  whereOk = kind == "raid" or (db.where == "group" and kind == "party")
+end
+ns.CheckWhere = CheckWhere
+
 local function Enabled(v)
+  -- unlocked frames always show, so they can be placed anywhere
+  if db.locked and not whereOk then return false end
   if v.plateView then return db.plates and db.allPlates end
-  return v.unit == "target" or db.focus
+  if v.unit == "target" then return db.target end
+  return db.focus
 end
 
 local ApplyView
 local platesWere
 function ns.Apply()
+  CheckWhere()
   if not db.plates then
     for token in pairs(plateTracks) do PlateRemoved(token) end
   elseif platesWere == false then
@@ -1792,6 +1813,7 @@ local function OnEvent(_, event, a1)
     if inCombat and not db.locked then ns.SetLocked(true, true) end
     ForgetAll()
     TargetChanged()
+    ns.Apply() -- also "Show in" for the new place
     if not inCombat then Prebuild() end
   end
 end

@@ -6,8 +6,8 @@ local _, ns = ...
 do
   local STEP = 0.5 -- seconds per step: a full update of the seconds and a few frames
   -- what a step may change (unlocking the frames is left out: it moves things under the mouse)
-  local KEYS = { "scale", "icon", "tilde", "limit", "urgent", "elite", "focus", "focusSame", "plates",
-    "allPlates", "plateSame", "warn", "execute", "plateAt", "plateY", "plateX", "language" }
+  local KEYS = { "scale", "icon", "tilde", "units", "limit", "urgent", "elite", "focus", "focusSame", "plates",
+    "allPlates", "plateSame", "warn", "execute", "target", "where", "plateAt", "plateY", "plateX", "language" }
   -- settings no step changes, on purpose
   local SKIP = { locked = true, platePlace2 = true }
   ns.SELFTEST_KEYS, ns.SELFTEST_SKIP = KEYS, SKIP
@@ -47,6 +47,8 @@ do
       add(prefix .. ".scale=3", function(db) on(db) cfg(db).scale = 3 end)
       add(prefix .. ".icon flipped", function(db) on(db) cfg(db).icon = not cfg(db).icon end)
       add(prefix .. ".tilde flipped", function(db) on(db) cfg(db).tilde = not cfg(db).tilde end)
+      add(prefix .. ".units flipped", function(db) on(db) cfg(db).units = not cfg(db).units end)
+      add(prefix .. ".units and tilde off", function(db) on(db) cfg(db).units, cfg(db).tilde = false, false end)
       add(prefix .. ".elite flipped", function(db) on(db) cfg(db).elite = not cfg(db).elite end)
       for _, v in ipairs(limits) do
         add(prefix .. ".limit=" .. v, function(db) on(db) cfg(db).limit = v end)
@@ -68,6 +70,11 @@ do
     end
     -- yellow at or under the red: only white and red
     add("warn under the red", function(db) db.urgent, db.warn = 30, 15 end)
+    add("target flipped", function(db) db.target = not db.target end)
+    add("target off, focus and nameplates on", function(db) db.target, db.focus, db.plates, db.allPlates = false, true, true, true end)
+    for _, v in ipairs(ns.WHERES) do
+      add("where=" .. v, function(db) db.where = v end)
+    end
     for _, v in ipairs(ns.EXECUTES) do
       add("execute=" .. v, function(db) db.focus, db.execute = true, v end)
     end

@@ -377,11 +377,14 @@ Build = function()
     local tilde = Check(win, L.optTilde, L.tipTilde, function() return cfg().tilde end,
       function(v) cfg().tilde = v; changed() end, enabledIf)
     at(tilde, 28)
+    local units = Check(win, L.optUnits, L.tipUnits, function() return cfg().units end,
+      function(v) cfg().units = v; changed() end, enabledIf)
+    at(units, 28)
     local elite = Check(win, L.optElite, L.tipElite, function() return cfg().elite end,
       function(v) cfg().elite = v end, enabledIf)
     at(elite, 28)
     local list = { size.minus, size.plus, size.tipArea, limit.minus, limit.plus, limit.tipArea,
-      urgent.minus, urgent.plus, urgent.tipArea, icon, tilde, elite }
+      urgent.minus, urgent.plus, urgent.tipArea, icon, tilde, units, elite }
     control(unpack(list))
     return y, list
   end
@@ -393,10 +396,14 @@ Build = function()
   -- left: the target
   local h1 = Header(win, L.optTarget, COL - 2 * PAD)
   h1:SetPoint("TOPLEFT", win, "TOPLEFT", LX, top)
+  local showTarget = Check(win, L.optShowTarget, L.tipShowTarget, function() return db.target end,
+    function(v) db.target = v; ns.Apply() end)
+  showTarget:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, introY)
+  control(showTarget)
   local intro = Label(win, L.noteTarget, "GameFontHighlightSmall")
-  intro:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, introY - 6)
+  intro:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, introY - 32)
   intro:SetWidth(COL - 2 * PAD - IN)
-  local y, leftRows = Column(LX + IN, rowsY, function() return db end, nil, ns.Apply)
+  local y, leftRows = Column(LX + IN, rowsY, function() return db end, function() return db.target end, ns.Apply)
 
   -- right: the focus. Two switches, then the same rows: the target's values greyed out while
   -- the focus follows them, its own otherwise
@@ -492,6 +499,15 @@ Build = function()
   execute.label:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
   control(execute.minus, execute.plus, execute.tipArea)
   y = y - ROW
+  -- all frames: everywhere, or only in dungeons and raids, or only in raids
+  local WHERE_TEXT = { all = "whereAll", group = "whereGroup", raid = "whereRaid" }
+  local where = Stepper(win, L.optWhere, L.tipWhere,
+    function() return db.where end,
+    function(v) db.where = v; ns.Apply() end,
+    { fmt = function(v) return L[WHERE_TEXT[v]] end, next = InList(ns.WHERES), width = 150 })
+  where.label:SetPoint("TOPLEFT", win, "TOPLEFT", LX + IN, y)
+  control(where.minus, where.plus, where.tipArea)
+  y = y - ROW
 
   -- what the seconds are, across both columns
   y = y - 4
@@ -551,7 +567,7 @@ Build = function()
   control(lang, langTip, lock, reset)
   win:SetHeight(-(y - 22 - 16))
   win.widgets = { show = show, sameAs = sameAs, lang = lang, lock = lock, reset = reset,
-    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute,
+    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute, where = where, showTarget = showTarget,
     leftRows = leftRows, rightRows = rightRows }
   ns.optionsWindow = win
 end

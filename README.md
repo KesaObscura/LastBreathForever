@@ -50,7 +50,9 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
   frame's settings or its own. **Healers**: put the boss in your focus, and its seconds stay on
   screen while an ally is your target.
 - **Show from**: only once about 30 s, 1, 2, 5 or 10 minutes or less are left, or always.
-- **Only elites and bosses**, size, icon, the "~" before the seconds, position: settings in three columns, target, focus and nameplates.
+- **Only elites and bosses**, size, icon, the "~" before the seconds, plain numbers ("6" instead of "6 s"), position: settings in three columns, target, focus and nameplates.
+- **Only the nameplates?** Hide the target frame; the target's nameplate still shows its seconds.
+- **Show in**: everywhere, only in dungeons and raids, or only in raids.
 - **9 languages**: English, Deutsch, Español (EU and AL), Français, Русский, 한국어, Português,
   简体中文, 繁體中文. The addon follows your game language, or choose one in the settings.
 
@@ -63,7 +65,7 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
 | `/lbf lock` | Locks them in place (a fight locks them too) |
 | `/lbf reset` | Puts them back in the middle of the screen |
 | `/lbf check` | Shows what the game answered in the last fights (for bug reports) |
-| `/lbf selftest` | Tries every setting for about 45 seconds and lists any error (`/lbf selftest stop` ends it) |
+| `/lbf selftest` | Tries every setting for about 60 seconds and lists any error (`/lbf selftest stop` ends it) |
 | `/lbf help` | Lists the commands |
 
 ## FAQ

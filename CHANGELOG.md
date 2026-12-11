@@ -1,6 +1,9 @@
 **Last Breath Forever 1.1.0**
 
 - Time to execute: a small line under the seconds of your target and your focus, "to 20%: ~12 s", says how long until the enemy is down to 20 % of its health, for Execute and Hammer of Wrath. On for warriors and paladins; every class can choose off or a share from 10 to 35 % in the settings ("Time to execute"). It shows together with the seconds and goes once the enemy is below the share.
+- Hide the target frame: untick "Show the target frame" to keep only the nameplates (and the focus frame). The target is still counted, so its nameplate shows its seconds.
+- Show in: everywhere, only in dungeons and raids, or only in raids (one setting for all frames).
+- Plain numbers: untick "Show "s" after the seconds" for "6" instead of "6 s" (target, focus and nameplates each on their own). "2:30" and "12 min" stay as they are.
 
 **Last Breath Forever 1.0.2**
 
