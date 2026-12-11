@@ -7,6 +7,8 @@
 - Unlocking from the settings window closes the window, so the frames to drag are not under it; the Lock and Settings buttons are there also while the target's seconds are hidden.
 - `/lbf` with a word that is no command lists the commands. `/lbf selftest` asks you to lock the frames first and now takes about 75 seconds.
 - An enemy that is first hit below 20 % of its health gets no seconds: the settings window and the description now say so.
+- Fixed: with the addon in a language other than the game's (for example Russian on an English client), the letter after the red seconds showed as an empty box.
+- While the frames are unlocked, they show where the "Time to execute" line will stand; the line now stands under the seconds.
 - Plain numbers: untick "Show "s" after the seconds" for "6" instead of "6 s" (target, focus and nameplates each on their own). "2:30" and "12 min" stay as they are.
 
 **Last Breath Forever 1.0.2**

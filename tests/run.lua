@@ -1823,6 +1823,21 @@ test("1.1.0, unlocked: the sample shows where the execute line will stand; the b
   assert(e.point[1] == "TOP" and e.point[4] == 0 and t.sampleE.point[1] == "TOP", "no icon: centred")
 end)
 
+test("the red seconds are bigger and keep the game's font object: letters of every alphabet stay readable", function()
+  local ns = fresh()
+  local n = 0
+  for _, v in ipairs(ns.views) do
+    for _, c in ipairs(v.cells) do
+      n = n + 1
+      assert(c.textU.textScale == 1.25, "bigger")
+      for _, k in ipairs({ "textU", "textN", "textW", "textL", "textM" }) do
+        assert(not c[k].ownFontFile, k .. " got a font file of its own")
+      end
+    end
+  end
+  assert(n > 0)
+end)
+
 test("1.1.0, show boxes of the focus and the nameplates are their own", function()
   local ns = fresh({ db = { focus = true, focusSame = false, limit = 0 } })
   ns.db.f.showSolo, ns.db.f.limit = false, 0

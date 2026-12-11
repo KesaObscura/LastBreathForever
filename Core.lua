@@ -841,11 +841,9 @@ local function BuildView(unit, pointKey, defaultY, label, plateView)
     BigFont(c.textU)
     c.textU:SetTextColor(1, 0.25, 0.30)
     c.textU:SetAlpha(0)
-    -- the last seconds also stand out by size, not only by colour
-    if c.textU.GetFont then
-      local file, size, flags = c.textU:GetFont()
-      if file and size then pcall(c.textU.SetFont, c.textU, file, size * 1.25, flags) end
-    end
+    -- the last seconds also stand out by size, not only by colour (the font object stays: a
+    -- font file of its own has no letters of other alphabets)
+    if c.textU.SetTextScale then pcall(c.textU.SetTextScale, c.textU, 1.25) end
     c.textW = c.sec:CreateFontString(nil, "OVERLAY")
     BigFont(c.textW)
     c.textW:SetTextColor(1, 0.65, 0.1)
