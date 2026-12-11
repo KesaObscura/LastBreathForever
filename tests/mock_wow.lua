@@ -142,6 +142,7 @@ local function new(kind, parent)
 end
 function methods:SetTextScale(x) self.textScale = x end
 function methods:SetFont() self.ownFontFile = true end
+function methods:GetFont() return "Fonts\\FRIZQT__.TTF", 20, "OUTLINE" end
 function methods:SetTextColor(r, g, b) self.textColor = { r, g, b } end
 function methods:SetText(t)
   if t ~= nil and type(t) ~= "string" and SECRET[t] == nil then error("SetText wants a string") end
