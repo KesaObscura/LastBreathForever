@@ -2225,6 +2225,39 @@ test("a target that can be attacked only later is counted without targeting it a
   assert(shown(ns), "the target's seconds")
 end)
 
+test("solo: the seconds above a nameplate that is neither target nor focus do not dip at each hit", function()
+  local ns = fresh({ db = { limit = 0 } })
+  ns.db.p.limit = 90
+  ns.Apply()
+  local a, b = mob("A"), mob("B")
+  M.showPlate(1, a) M.showPlate(2, b)
+  M.target, M.hp = b, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  local last, n = nil, 0
+  for i = 1, 14 do
+    a.hp = a.hp - 0.03 M.hit(a)
+    for _ = 1, 8 do
+      M.tick(0.2, 0)
+      local s = tonumber((plateText(ns, "nameplate1") or ""):match("(%d+)"))
+      if s and last and i > 8 then
+        n = n + 1
+        assert(math.abs(s - last) < 2, "a jump at a hit: " .. last .. " -> " .. s)
+      end
+      last = s or last
+    end
+  end
+  assert(n > 10, "seconds above the nameplate were read: " .. n)
+end)
+
+test("a pause after the very first hit stays in the time (one hit says nothing about the usual gap)", function()
+  local ns = fresh({ db = { limit = 0 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  M.hp = 0.95 M.hit() M.tick(6, 0)
+  M.hp = 0.90 M.hit()
+  assert(ns.views[1].track and ns.views[1].track.paused == 0, "nothing taken out after one hit")
+end)
+
 for _, t in ipairs(tests) do
   local c0 = os.clock() local ok, err = pcall(t.fn) if os.getenv("TIMES") then io.write(string.format("%6.2f ", os.clock() - c0)) end
   if ok then io.write("ok   ", t.name, "\n") else failed = failed + 1 io.write("FAIL ", t.name, "\n     ", tostring(err), "\n") end

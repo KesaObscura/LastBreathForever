@@ -678,7 +678,6 @@ local function ForgetAll()
   for _, t in ipairs(targetSlots) do Clear(t, "all") t.used = 0 end
   for _, t in pairs(plateTracks) do Clear(t, "all") end
   for unit in pairs(platesOf) do DropOrphan(unit) end
-  for token in pairs(platesSeen) do platesSeen[token] = nil end
   Clear(focusTrack, "all")
   useCount = 0
   cur = nil
@@ -1506,8 +1505,10 @@ local function Work(clock, t0)
       local unit = t.unit
       local solo = not Grouped()
       local last, hits, paused = t.lastHit, t.hits, t.paused
-      if solo and hits >= 3 and now - last < HEALTH_LAG and (healthAt[unit] or 0) < last then
+      if solo and (unit == "target" or unit == "focus") and hits >= 3 and now - last < HEALTH_LAG
+          and (healthAt[unit] or 0) < last then
         -- solo: the health follows the hit a moment later; until then the hit is not counted
+        -- (target and focus: only for them the game says when the health changed)
         last, hits, paused = t.prevHit, hits - 1, t.prevPaused
       end
       local gap = (last - t.hit - paused) / (hits - 1)
