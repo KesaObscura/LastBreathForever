@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "1.1.0"
+ns.VERSION = "1.1.1"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -77,6 +77,60 @@ local function Print(fmt, ...)
   DEFAULT_CHAT_FRAME:AddMessage("|cffd650f0Last Breath Forever|r " .. string.format(fmt, ...))
 end
 ns.Print = Print
+
+------------------------------------------------------------------------
+-- /lbf log: what the addon counted and when, kept with the settings for bug reports. Off by
+-- default; no names, no health. One line: the game's clock, a letter, what happened
+------------------------------------------------------------------------
+local LOG_MAX = 30000
+local logOn = false
+local hb, nhb = {}, 0 -- hits and health updates since the last line, written as one line
+local function Log(code, ...)
+  if not logOn then return end
+  local lines = db.logLines
+  if nhb > 0 then
+    local n = nhb
+    nhb = 0
+    lines[#lines + 1] = string.format("%.2f h %s", GetTime(), table.concat(hb, " ", 1, n))
+  end
+  if not code then return end
+  if #lines >= LOG_MAX then
+    logOn, db.log = false, nil
+    Print(ns.L.msgLogFull, #lines)
+    return
+  end
+  local line = string.format("%.2f %s", GetTime(), code)
+  for i = 1, select("#", ...) do line = line .. " " .. tostring((select(i, ...))) end
+  lines[#lines + 1] = line
+end
+local function LogHit(what, now)
+  if not logOn then return end
+  nhb = nhb + 1
+  hb[nhb] = string.format("%s@%.2f", what, now)
+end
+-- the first line of a stretch: version, class, level, languages, the clock on the wall, settings
+local function LogHeader(why)
+  if not logOn then return end
+  local function try(f, ...)
+    if type(f) ~= "function" then return "?" end
+    local ok, a, b = pcall(f, ...)
+    if not ok then return "?" end
+    return a, b
+  end
+  local _, class = try(UnitClass, "player")
+  local set = {}
+  for _, k in ipairs({ "target", "focus", "focusSame", "plates", "allPlates", "plateSame", "plateAt", "locked" }) do
+    set[#set + 1] = k .. "=" .. tostring(db[k])
+  end
+  for _, name in ipairs({ "t", "f", "p" }) do
+    local c = name == "t" and db or db[name]
+    for _, k in ipairs(ns.LOOK) do set[#set + 1] = name .. "." .. k .. "=" .. tostring(c and c[k]) end
+  end
+  Log("on", why, "v=" .. tostring(ns.VERSION), "build=" .. tostring(ns.BUILD), "class=" .. tostring(class),
+    "level=" .. tostring(try(UnitLevel, "player")), "game=" .. tostring(try(GetLocale)), "lang=" .. tostring(db.language),
+    "wall=" .. tostring(try(date, "%H:%M:%S")), "epoch=" .. tostring(try(time)),
+    "group=" .. tostring(try(GetNumGroupMembers)), table.concat(set, " "))
+end
 
 ------------------------------------------------------------------------
 -- safe reads
@@ -187,6 +241,9 @@ local function InitDB()
   end
   if type(db.checks) ~= "table" then db.checks = {} end
   db.shots = nil -- a switch of the test builds
+  if type(db.logLines) ~= "table" then db.logLines = {} end
+  if db.log ~= true then db.log = nil end
+  logOn = db.log == true
   ns.db = db
 end
 
@@ -339,6 +396,7 @@ end
 
 -- a new count for the unit now in this track
 local function Clear(t)
+  if t.hit then Log("x", t.id) end -- a count ends
   t.guid, t.hit, t.lastHit, t.hits = nil, nil, nil, 0
   for _, g in ipairs(t.gates) do g:SetAlpha(0) end
   -- only a unit known to be out of combat may count as full (when the game does not say:
@@ -362,6 +420,10 @@ local function Hit(t)
         break
       end
     end
+    -- a count begins: its unit, and whether it may count as full
+    Log("f", t.id, t.unit, t.bands == FRESH and "full" or "hurt")
+  else
+    LogHit(t.id, now)
   end
 end
 
@@ -411,7 +473,7 @@ end
 local useCount = 0
 local function TargetChanged()
   cur = nil
-  if not Hostile("target") then return end
+  if not Hostile("target") then Log("T", "-") return end
   local guid = Plain(UnitGUID, "target")
   if type(guid) ~= "string" then guid = nil end
   local best
@@ -427,10 +489,12 @@ local function TargetChanged()
   end
   useCount = useCount + 1
   cur.used = useCount
+  Log("T", cur.id, cur.hit and "known" or "new")
 end
 
 local function FocusChanged()
   Clear(focusTrack)
+  Log("F", Hostile("focus") and focusTrack.id or "-")
 end
 
 -- the track a frame shows. Target, focus and a nameplate can all be the same enemy: then the
@@ -520,6 +584,7 @@ local function PlateAdded(token)
   Clear(t)
   plateTracks[token] = t
   plateStat.seen = plateStat.seen + 1
+  Log("P+", token, t.id)
   if ns.PlateView then ns.PlateView(token) end
 end
 
@@ -533,10 +598,12 @@ PlateRemoved = function(token)
   if (asT or asF) and t.hit and Bool(UnitExists, asT and "target" or "focus") == true then
     t.unit, t.orphan = asT and "target" or "focus", true
     plateStat.kept = plateStat.kept + 1
+    Log("P-", token, t.id, "kept")
     return
   end
   if asT then platesOf.target = nil end
   if asF then platesOf.focus = nil end
+  Log("P-", token, t.id)
   Release(t)
 end
 
@@ -1094,6 +1161,7 @@ local function Flush()
     end
     for k = 1, 6 do p[k] = nil end
   end
+  if np > 0 then Log("w", np) end -- the numbers of this round are on screen
   np = 0
   if bad then Broken() end
 end
@@ -1369,6 +1437,13 @@ local function Work(clock, t0)
       else
         j.T, j.shift = T, 0
       end
+      if logOn and not j.plate then
+        -- what the seconds of the target's and the focus's frame are worked out from
+        local who = ""
+        for i = 1, ncs do who = who .. (cs[i] == views[1] and "t" or cs[i] == views[2] and "f" or "p") end
+        Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d", j.T, j.shift, gap, t.hits),
+          Boss(unit) and "boss" or Grouped() and "group" or "solo")
+      end
       shift = j.shift
       for i = 1, #SECONDS do
         local x = math.max(SECONDS[i] + shift, 0)
@@ -1579,6 +1654,7 @@ ev:SetScript("OnUpdate", function(_, elapsed)
     acc = 0
     ok, err = pcall(Update)
     pcall(RateStep)
+    Log() -- the hits of this tick, as one line
   end
   if ok and qi <= nJobs then
     ok, err = pcall(Work, clock, t0)
@@ -1591,6 +1667,7 @@ ev:SetScript("OnUpdate", function(_, elapsed)
     -- for /lbf check: where it went wrong (file and line only)
     errs.n = errs.n + 1
     errs.last = tostring(err):match("([%w_]+%.lua:%d+)") or "?"
+    Log("X", errs.last)
   end
   if t0 and inCombat then
     local ms = clock() - t0
@@ -1647,17 +1724,25 @@ local function OnEvent(_, event, a1)
           and action == "WOUND" then PlateHit(u) end
     end)
     pcall(pf.RegisterEvent, pf, "UNIT_COMBAT")
+    -- for the log: when the game says the target's or the focus's health changed (the time only)
+    local hf = CreateFrame("Frame")
+    hf:SetScript("OnEvent", function(_, _, u)
+      if logOn and (u == "target" or u == "focus") then LogHit(u == "target" and "ut" or "uf", GetTime()) end
+    end)
+    if not pcall(hf.RegisterUnitEvent, hf, "UNIT_HEALTH", "target", "focus") then pcall(hf.RegisterEvent, hf, "UNIT_HEALTH") end
     if ns.InitOptions then ns.InitOptions() end
   elseif not ready then
     return
   elseif event == "PLAYER_REGEN_DISABLED" then
     inCombat = true
+    Log("C+")
     if ns.RefreshOptions then ns.RefreshOptions() end
     -- a fight never starts with the frames unlocked under the cursor
     if not db.locked then ns.SetLocked(true, true) end
     if not cur then TargetChanged() end
   elseif event == "PLAYER_REGEN_ENABLED" then
     inCombat = false
+    Log("C-")
     if ns.RefreshOptions then ns.RefreshOptions() end
     CheckLine("fight")
     FightEnded()
@@ -1684,18 +1769,24 @@ local function OnEvent(_, event, a1)
     FindPlates()
   elseif event == "ENCOUNTER_START" then
     encounter = Plain(function() return a1 end) or 0
+    Log("E+", encounter)
   elseif event == "ENCOUNTER_END" then
     CheckLine("boss")
     encounter = nil
+    Log("E-")
   elseif event == "GROUP_ROSTER_UPDATE" then
     local was = group
     CheckGroup()
     if group ~= was then ns.Apply() end
+    Log("G", tostring(Plain(GetNumGroupMembers)))
+  elseif event == "SCREENSHOT_SUCCEEDED" then
+    Log("S")
   elseif event == "PLAYER_ENTERING_WORLD" then
     -- a loading screen ends an encounter whose end was missed; a reload in one keeps it
     encounter = (Bool(IsEncounterInProgress) == true) and (encounter or 0) or nil
     inCombat = Bool(InCombatLockdown) == true
     if inCombat and not db.locked then ns.SetLocked(true, true) end
+    LogHeader("world")
     ForgetAll()
     TargetChanged()
     ns.Apply()
@@ -1705,7 +1796,7 @@ end
 ev:SetScript("OnEvent", OnEvent)
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
                      "PLAYER_FOCUS_CHANGED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD",
-                     "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "GROUP_ROSTER_UPDATE" }) do
+                     "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "GROUP_ROSTER_UPDATE", "SCREENSHOT_SUCCEEDED" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 
@@ -1724,6 +1815,19 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
     ns.ResetPosition()
   elseif msg == "selftest" or msg == "selftest stop" then
     if ns.SelfTest then ns.SelfTest(msg == "selftest stop") end
+  elseif msg == "log" or msg == "log on" or msg == "log off" or msg == "log clear" then
+    if msg == "log on" and not logOn then
+      logOn, db.log = true, true
+      LogHeader("on")
+    elseif msg == "log off" and logOn then
+      Log("off")
+      logOn, db.log = false, nil
+    elseif msg == "log clear" then
+      db.logLines, nhb = {}, 0
+      Print("%s", L.msgLogClear)
+      if logOn then LogHeader("clear") end
+    end
+    if msg ~= "log clear" then Print(logOn and L.msgLogOn or L.msgLogOff, #db.logLines) end
   elseif msg == "check" then
     Print("v%s, %d lines:", ns.VERSION_TEXT, #db.checks)
     for i = math.max(1, #db.checks - 7), #db.checks do DEFAULT_CHAT_FRAME:AddMessage(db.checks[i]) end
@@ -1732,7 +1836,7 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
     if ns.ToggleOptions then ns.ToggleOptions() end
   else
     -- "help", "?" and every word that is no command: the list of commands
-    for _, k in ipairs({ "help1", "help2", "help3", "help4", "help5", "help6" }) do Print("%s", L[k]) end
+    for _, k in ipairs({ "help1", "help2", "help3", "help4", "help5", "help6", "help7" }) do Print("%s", L[k]) end
     BugLink()
   end
 end

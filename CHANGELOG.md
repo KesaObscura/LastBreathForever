@@ -1,3 +1,7 @@
+**Last Breath Forever 1.1.1**
+
+- `/lbf log on` writes down what the addon counts in your fights, for bug reports about a number that looked wrong: `/lbf log off` stops it, `/lbf log clear` empties it. Off by default; no names. It is saved with your settings (`WTF\Account\ACCOUNTNAME\SavedVariables\LastBreathForever.lua`) when you log out or `/reload`.
+
 **Last Breath Forever 1.1.0**
 
 - Time to execute: a small line under the seconds of your target and your focus, "to 20%: ~12 s", says how long until the enemy is down to 20 % of its health, for Execute and Hammer of Wrath. On for warriors and paladins; every class can choose off or a share from 10 to 35 % in the settings ("Time to execute"). It shows together with the seconds and goes once the enemy is below the share.

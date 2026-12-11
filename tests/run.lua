@@ -747,6 +747,68 @@ test("release: no screenshots of the test builds, an old switch is cleared", fun
   Screenshot = nil
 end)
 
+test("/lbf log: off by default; on, it writes hits, counts and rounds, no names; off and clear", function()
+  local ns = fresh()
+  local function run(guid)
+    local b = boss()
+    b.guid = guid
+    M.target, M.hp = b, 1 M.fire("PLAYER_TARGET_CHANGED")
+    M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+    fight(12, 0.01)
+  end
+  run("a")
+  assert(#ns.db.logLines == 0 and ns.db.log == nil, "off by default: nothing written")
+  local n = #M.chat
+  SlashCmdList.LASTBREATHFOREVER("log on")
+  assert(ns.db.log == true and #M.chat == n + 1 and M.chat[#M.chat]:find(ns.L.msgLogOn:format(1), 1, true), "on, said so")
+  assert(ns.db.logLines[1]:find("^[%d.]+ on on v=" .. ns.VERSION:gsub("%.", "%%.") .. " "), "header: " .. ns.db.logLines[1])
+  assert(ns.db.logLines[1]:find("class=" .. tostring(M.playerClass), 1, true) and ns.db.logLines[1]:find("t.execute=", 1, true), "class and settings in the header")
+  run("b")
+  local seen = {}
+  for _, l in ipairs(ns.db.logLines) do
+    local code = l:match("^[%d.]+ (%S+)")
+    assert(code, "a line without time and letter: " .. l)
+    seen[code] = (seen[code] or 0) + 1
+    assert(not l:find("Boss", 1, true) and not l:find("secret", 1, true) and not l:find("table:", 1, true), "a name or a hidden value: " .. l)
+  end
+  for _, c in ipairs({ "T", "f", "h", "c", "w", "C+" }) do assert(seen[c], "no line " .. c) end
+  local cline
+  for _, l in ipairs(ns.db.logLines) do if l:find(" c ", 1, true) then cline = l end end
+  assert(cline:find("^[%d.]+ c %d+ t T=[%d.]+ shift=[%-%d.]+ gap=[%d.]+ hits=%d+ %a+$"), "round line: " .. cline)
+  -- a new target ends the old count
+  local z = boss()
+  z.guid = "z"
+  M.target = z M.fire("PLAYER_TARGET_CHANGED")
+  SlashCmdList.LASTBREATHFOREVER("log off")
+  local kept = #ns.db.logLines
+  assert(ns.db.log == nil and ns.db.logLines[kept]:find(" off$") and M.chat[#M.chat]:find(ns.L.msgLogOff:format(kept), 1, true), "off, said so")
+  run("c")
+  assert(#ns.db.logLines == kept, "off: nothing more")
+  SlashCmdList.LASTBREATHFOREVER("log")
+  assert(M.chat[#M.chat]:find(ns.L.msgLogOff:format(kept), 1, true), "/lbf log alone says the state")
+  SlashCmdList.LASTBREATHFOREVER("log clear")
+  assert(#ns.db.logLines == 0 and M.chat[#M.chat]:find(ns.L.msgLogClear, 1, true), "emptied")
+end)
+
+test("/lbf log: goes on after a reload, and switches itself off when full", function()
+  local lines = {}
+  for i = 1, 29900 do lines[i] = "0.00 h" end
+  local ns = fresh({ db = { log = true, logLines = lines } })
+  M.fire("PLAYER_ENTERING_WORLD")
+  local head = false
+  for i = 29901, #ns.db.logLines do if ns.db.logLines[i]:find(" on world ", 1, true) then head = true end end
+  assert(ns.db.log == true and head, "a header after the loading screen")
+  M.target, M.hp = boss(), 1 M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  fight(12, 0.01)
+  assert(ns.db.log == nil, "full: off")
+  local said = false
+  for _, m in ipairs(M.chat) do if m:find(ns.L.msgLogFull:format(#ns.db.logLines), 1, true) then said = true end end
+  assert(said and #ns.db.logLines <= 30010, "said so, and it stopped growing: " .. #ns.db.logLines)
+  local ns2 = fresh({ db = { log = "yes", logLines = "x" } })
+  assert(ns2.db.log == nil and type(ns2.db.logLines) == "table", "broken values are dropped")
+end)
+
 test("/lbf check: one line per fight, no names, no secrets", function()
   local ns = fresh()
   local b = boss()
