@@ -216,6 +216,11 @@ test("unlock is refused in a fight: the button is greyed, /lbf unlock says why",
   SlashCmdList.LASTBREATHFOREVER("unlock")
   assert(ns.db.locked, "still locked")
   assert(M.chat[#M.chat]:find(ns.L.msgNoCombat, 1, true), M.chat[#M.chat])
+  -- the button's own guard, should a click get through
+  local n = #M.chat
+  lock.scripts.OnClick(lock)
+  assert(ns.db.locked and ns.optionsWindow:IsShown(), "a click in a fight: still locked, window open")
+  assert(#M.chat == n + 1 and M.chat[#M.chat]:find(ns.L.msgNoCombat, 1, true), "and says why")
   M.combat = false M.fire("PLAYER_REGEN_ENABLED")
   assert(lock:IsEnabled(), "after the fight: enabled")
 end)
