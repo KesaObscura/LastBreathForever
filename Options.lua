@@ -36,7 +36,8 @@ local function PlaceTip(owner)
   if math.max(width - right, left) < 200 then GameTooltip:SetOwner(owner, "ANCHOR_RIGHT") return end
   GameTooltip:SetOwner(owner, "ANCHOR_NONE")
   GameTooltip:ClearAllPoints()
-  if width - right >= left then
+  -- to the right of the window while a tooltip fits there, else on the side with more room
+  if width - right >= 320 or width - right >= left then
     GameTooltip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", right + 4, top)
   else
     GameTooltip:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - 4, top)
@@ -417,13 +418,13 @@ Build = function()
       local cb = Check(win, L[key], L.tipShowIn, function() return cfg()[key] end,
         function(v) cfg()[key] = v; changed() end, enabledIf)
       -- each box right after the label before it (label lengths differ a lot between languages)
-      widths[i] = 26 + math.max(30, math.ceil(cb.label and cb.label:GetStringWidth() or 60)) + 10
+      widths[i] = 26 + math.max(30, math.ceil(cb.label and cb.label:GetStringWidth() or 60)) + 4
       need = need + widths[i]
       shows[i] = cb
     end
     -- too long for one line in this language: the boxes go on the line under "Show:"
     local sx = x + math.ceil(showLabel:GetStringWidth() or 60) + 6
-    if need > COL - 2 * PAD - 4 then
+    if need > COL - 2 * PAD + 4 then
       y = y - 22
       sx = x
     end
