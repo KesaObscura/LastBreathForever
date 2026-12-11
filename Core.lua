@@ -15,6 +15,7 @@ local MIN_HITS = 3         -- hits on the target before an estimate shows
 local MIN_TIME = 2         -- seconds since the first hit before an estimate shows
 local EARLY = 3            -- a boss fight: seconds of the pull not counted (the tank alone)
 local EARLY_SHARE = 0.6    -- ... at most this share of the time is left; group trash: always this share
+local STALE = 30           -- a target met again after this long without a hit is counted anew
 local PAUSE = 4            -- no hit for this long (and four times the usual gap): the time stands still
 local HEALTH_LAG = 0.4     -- solo: the health follows a hit; the hit counts once it did, at the latest after this
 local FULL = 0.90          -- a target taken out of combat counts as full from here up
@@ -85,10 +86,12 @@ ns.Print = Print
 -- /lbf log: what the addon counted and when, kept with the settings for bug reports. Off by
 -- default; no names, no health. One line: the game's clock, a letter, what happened
 ------------------------------------------------------------------------
-local LOG_MAX = 30000
 local logOn = false
+local Log, LogHit, LogSettings, LogHeader
+do
+local LOG_MAX = 30000
 local hb, nhb = {}, 0 -- hits and health updates since the last line, written as one line
-local function Log(code, ...)
+function Log(code, ...)
   if not logOn then return end
   local lines = db.logLines
   if #lines >= LOG_MAX then
@@ -106,14 +109,15 @@ local function Log(code, ...)
   for i = 1, select("#", ...) do line = line .. " " .. tostring((select(i, ...))) end
   lines[#lines + 1] = line
 end
-local function LogHit(what, now)
+function LogHit(what, now)
+  if not what then nhb = 0 return end -- an emptied log
   if not logOn then return end
   nhb = nhb + 1
   hb[nhb] = string.format("%s@%.2f", what, now)
 end
 -- the settings, written when they are not the ones last written
 local logSet
-local function LogSettings()
+function LogSettings()
   if not logOn then return end
   local set = {}
   for _, k in ipairs({ "target", "focus", "focusSame", "plates", "allPlates", "plateSame", "plateAt", "locked" }) do
@@ -129,7 +133,7 @@ local function LogSettings()
   Log("set", now)
 end
 -- the first lines of a stretch: version, class, level, languages, the clock on the wall, settings
-local function LogHeader(why)
+function LogHeader(why)
   if not logOn then return end
   -- a plain string or number, else "?"
   local function try(f, ...)
@@ -148,6 +152,7 @@ local function LogHeader(why)
     logSet = nil
     LogSettings()
   end)
+end
 end
 
 ------------------------------------------------------------------------
@@ -294,9 +299,9 @@ ns.BANDS = BANDS
 ------------------------------------------------------------------------
 -- what the game is asked
 ------------------------------------------------------------------------
-local ttdCurve, limitCurve, urgentCurve, normalCurve, waitCurve, warnCurve
-local exeCurve, exeGate -- the seconds to the execute share, and yes above that share
-local formCurve, minCurve, tenCurve -- which of the three texts, and the minutes and tens of "~2:30"
+-- the curves: the seconds, "Show from", red / white / yellow, the wait sign; the seconds to the
+-- execute share and yes above it; which of the three texts, the minutes and tens of "~2:30"
+local cv = {}
 local bandCurves = {} -- [k]: yes while the health is inside band k
 local ON, OFF -- the two colours of the yes / no curves, made once
 
@@ -310,17 +315,17 @@ local function NewCurve(colour)
 end
 
 local function InitCurves()
-  ttdCurve = NewCurve(false)
-  limitCurve, urgentCurve, normalCurve, waitCurve = NewCurve(true), NewCurve(true), NewCurve(true), NewCurve(true)
-  warnCurve = NewCurve(true)
-  exeCurve, exeGate = NewCurve(false), NewCurve(true)
-  formCurve = NewCurve(true)
-  minCurve, tenCurve = NewCurve(false), NewCurve(false)
-  if minCurve then pcall(minCurve.SetType, minCurve, Enum.LuaCurveType.Step) end
-  if tenCurve then pcall(tenCurve.SetType, tenCurve, Enum.LuaCurveType.Step) end
-  if not (ttdCurve and limitCurve and urgentCurve and normalCurve and waitCurve and warnCurve and formCurve
-      and exeCurve and exeGate
-      and minCurve and tenCurve and CreateColor) then return false end
+  cv.ttdCurve = NewCurve(false)
+  cv.limitCurve, cv.urgentCurve, cv.normalCurve, cv.waitCurve = NewCurve(true), NewCurve(true), NewCurve(true), NewCurve(true)
+  cv.warnCurve = NewCurve(true)
+  cv.exeCurve, cv.exeGate = NewCurve(false), NewCurve(true)
+  cv.formCurve = NewCurve(true)
+  cv.minCurve, cv.tenCurve = NewCurve(false), NewCurve(false)
+  if cv.minCurve then pcall(cv.minCurve.SetType, cv.minCurve, Enum.LuaCurveType.Step) end
+  if cv.tenCurve then pcall(cv.tenCurve.SetType, cv.tenCurve, Enum.LuaCurveType.Step) end
+  if not (cv.ttdCurve and cv.limitCurve and cv.urgentCurve and cv.normalCurve and cv.waitCurve and cv.warnCurve and cv.formCurve
+      and cv.exeCurve and cv.exeGate
+      and cv.minCurve and cv.tenCurve and CreateColor) then return false end
   ON, OFF = CreateColor(1, 1, 1, 1), CreateColor(1, 1, 1, 0)
   for k, b in ipairs(BANDS) do
     local c = NewCurve(true)
@@ -345,6 +350,7 @@ end
 -- yes below the share, no above it (yesBelow) or the other way round
 local function Band(curve, share, yesBelow)
   curve:ClearPoints()
+  if share <= 0 then curve:AddPoint(0, yesBelow and OFF or ON) return end -- one point: the same everywhere
   curve:AddPoint(0, yesBelow and ON or OFF)
   curve:AddPoint(math.min(share, 1), yesBelow and OFF or ON)
 end
@@ -452,6 +458,8 @@ local function Hit(t)
     end
     -- a count begins: its unit, whether it may count as full, and whether its band was found
     Log("f", t.id, t.unit, t.bands == FRESH and "full" or "hurt", marked and "ok" or "fail")
+    -- the game did not answer: no count; the next hit asks again
+    if not marked then t.hit, t.lastHit, t.hits = nil, nil, 0 end
   else
     LogHit(t.id, now)
   end
@@ -511,6 +519,12 @@ local function TargetChanged()
     if guid and t.guid == guid then cur = t break end
     if not best or t.used < best.used then best = t end
   end
+  -- found again, but never hit (whether it is fighting is asked anew), or not hit for so long
+  -- that it may have reset meanwhile: counted anew
+  if cur and (not cur.hit or GetTime() - cur.lastHit > STALE) then
+    Clear(cur, "old")
+    cur.guid = guid
+  end
   if not cur then
     best.unit = "target"
     Clear(best, "slot")
@@ -523,7 +537,12 @@ local function TargetChanged()
 end
 
 local function FocusChanged()
+  local guid = Plain(UnitGUID, "focus")
+  if type(guid) ~= "string" then guid = nil end
+  -- the same enemy made the focus again keeps its count
+  if guid and focusTrack.guid == guid and focusTrack.hit and Hostile("focus") then return end
   Clear(focusTrack, "focus")
+  focusTrack.guid = guid
   Log("F", Hostile("focus") and focusTrack.id or "-")
 end
 
@@ -572,6 +591,7 @@ local function FindPlates()
         -- the nameplate is back: its count is the one kept meanwhile
         old.unit, old.orphan = found, nil
         plateTracks[found] = old
+        for _, u in ipairs({ "target", "focus" }) do if platesOf[u] == t then platesOf[u] = old end end
         Release(t)
         t = old
       end
@@ -599,7 +619,9 @@ local function DropOrphan(unit)
 end
 
 local PlateRemoved
+local platesSeen = {} -- [token]: every nameplate in view, attackable or not
 local function PlateAdded(token)
+  if type(token) == "string" then platesSeen[token] = true end
   if not db.plates or type(token) ~= "string" then return end
   if plateTracks[token] then PlateRemoved(token) end -- an ADDED without the REMOVED before it
   if not Hostile(token) then return end
@@ -653,14 +675,21 @@ local function ForgetAll()
   cur = nil
 end
 
--- the end of the player's fight (also Feign Death or Vanish): only the counts of units that are
--- no longer fighting are forgotten
+-- the end of the player's fight (also Feign Death or Vanish): the counts of units that are no
+-- longer fighting are forgotten, and those of remembered targets (they cannot be asked)
 local function FightEnded()
   local function done(t)
     return t.hit and Bool(UnitAffectingCombat, t.unit) ~= true
   end
   for _, t in ipairs(targetSlots) do
-    if t ~= cur then Clear(t, "end") t.used = 0 elseif done(t) then Clear(t, "end") end
+    if t ~= cur then
+      Clear(t, "end")
+      t.used = 0
+    elseif done(t) then
+      local guid = t.guid -- still the target: found again by its id later
+      Clear(t, "end")
+      t.guid = guid
+    end
   end
   for _, t in pairs(plateTracks) do if done(t) then Clear(t, "end") end end
   for unit, t in pairs(platesOf) do if t.orphan and done(t) then DropOrphan(unit) end end
@@ -673,7 +702,12 @@ local function Evaded(t, now)
 end
 local function ForgetEvaded()
   local now = GetTime()
-  if Evaded(cur, now) then Clear(cur, "evade") plateStat.reset = plateStat.reset + 1 end
+  if Evaded(cur, now) then
+    local guid = cur.guid -- still the target: found again by its id later
+    Clear(cur, "evade")
+    cur.guid = guid
+    plateStat.reset = plateStat.reset + 1
+  end
   if Evaded(focusTrack, now) then Clear(focusTrack, "evade") end
   for _, t in pairs(plateTracks) do if Evaded(t, now) then Clear(t, "evade") end end
   -- a count kept for the target or focus while its nameplate is away: evaded, it is let go too
@@ -852,16 +886,20 @@ local function BuildView(unit, pointKey, defaultY, label, plateView)
   hud:SetMovable(true)
   hud:SetClampedToScreen(true)
   hud:RegisterForDrag("LeftButton")
-  hud:SetScript("OnDragStart", function(self) if not db.locked then self:StartMoving() end end)
-  hud:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local x, y = self:GetCenter()
+  hud:SetScript("OnDragStart", function(self) if not db.locked then v.moving = true self:StartMoving() end end)
+  -- the end of a drag, also when a fight locks the frame while it is dragged
+  v.Drop = function()
+    if not v.moving then return end
+    v.moving = nil
+    hud:StopMovingOrSizing()
+    local x, y = hud:GetCenter()
     if x and y then
       local scale = Cfg(v).scale
       db[pointKey] = { x * scale, y * scale }
       Place(v)
     end
-  end)
+  end
+  hud:SetScript("OnDragStop", function() v.moving = true v.Drop() end)
   -- while unlocked: a dark plate in the addon's colour with a sample
   v.plate = CreateFrame("Frame", nil, hud)
   v.plate:SetAllPoints()
@@ -1071,7 +1109,8 @@ ApplyView = function(v)
         fs:SetPoint(point, v.hud, point, x, 0)
       end
     end
-    if not on or unlocked then HideCells(v) end
+    -- hidden: the seconds leave the frame at once (a round still worked out writes nothing)
+    if not on or unlocked then Attach(v, nil) HideCells(v) end
     if v.plateView then
       v.plate:Hide()
       v.chrome:Hide()
@@ -1080,6 +1119,7 @@ ApplyView = function(v)
 end
 
 function ns.SetLocked(locked, quiet)
+  if locked then for _, v in ipairs(views) do if v.Drop then v.Drop() end end end
   db.locked = locked and true or false
   ns.Apply()
   if not quiet then Print("%s", db.locked and L.msgLocked or L.msgUnlocked) end
@@ -1223,13 +1263,13 @@ local function ShowBand(t, k, T, cfg, long, plate)
   -- the seconds: points up to the first one past what can be shown
   -- always up to LONG: every frame of the enemy (whatever its own "Show from") reads one answer
   local upTo = LONG
-  ttdCurve:ClearPoints()
-  ttdCurve:AddPoint(0, 0)
+  cv.ttdCurve:ClearPoints()
+  cv.ttdCurve:AddPoint(0, 0)
   for i = 1, #SECONDS do
-    if fac[i] > 0 then ttdCurve:AddPoint(start * fac[i], SECONDS[i]) end
+    if fac[i] > 0 then cv.ttdCurve:AddPoint(start * fac[i], SECONDS[i]) end
     if SECONDS[i] > upTo then break end
   end
-  ttdCurve:AddPoint(1, CAP)
+  cv.ttdCurve:AddPoint(1, CAP)
   -- one answer per enemy and band in a cycle: the target's frame, the focus's and their
   -- nameplates use the same seconds (asked again only if this frame can show more of them)
   t.sec = t.sec or {}
@@ -1238,7 +1278,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
   if got and got.n == cycleN and got.up >= upTo then
     seconds = got.s
   else
-    local ok, s = Percent(unit, ttdCurve)
+    local ok, s = Percent(unit, cv.ttdCurve)
     if not ok then return false end
     seconds = s
     if not got then got = {} t.sec[k] = got end
@@ -1252,56 +1292,56 @@ local function ShowBand(t, k, T, cfg, long, plate)
   -- "Show from": hidden while more than the limit is left, and until the unit has lost
   -- enough for an estimate; while it waits for that, the dim "counting" sign
   local top = start - LostNeeded(unit, b.full, T)
-  Band(limitCurve, math.min(ShareAt(limit, T, start), top), true)
-  if not Op("num", unit, limitCurve) then return false end
+  Band(cv.limitCurve, math.min(ShareAt(limit, T, start), top), true)
+  if not Op("num", unit, cv.limitCurve) then return false end
   if plate then
     if not Alpha("wait", 0) then return false end
   else
-    Band(waitCurve, top, false)
-    if not Op("wait", unit, waitCurve) then return false end
+    Band(cv.waitCurve, top, false)
+    if not Op("wait", unit, cv.waitCurve) then return false end
   end
   -- which text: seconds below LONG, "~2:30" up to MINUTES, "~12 min" above
   if limit > LONG then
     local hLong, hMin = ShareAt(LONG, T, start), ShareAt(MINUTES, T, start)
-    Band(formCurve, hLong, true)
-    if not Op("sec", unit, formCurve) then return false end
-    formCurve:ClearPoints()
-    formCurve:AddPoint(0, OFF)
-    formCurve:AddPoint(hLong, ON)
-    formCurve:AddPoint(math.min(hMin, 1), OFF)
-    if not Op("mss", unit, formCurve) then return false end
+    Band(cv.formCurve, hLong, true)
+    if not Op("sec", unit, cv.formCurve) then return false end
+    cv.formCurve:ClearPoints()
+    cv.formCurve:AddPoint(0, OFF)
+    cv.formCurve:AddPoint(hLong, ON)
+    cv.formCurve:AddPoint(math.min(hMin, 1), OFF)
+    if not Op("mss", unit, cv.formCurve) then return false end
     if limit > MINUTES then
-      Band(formCurve, hMin, false)
-      if not Op("mins", unit, formCurve) then return false end
+      Band(cv.formCurve, hMin, false)
+      if not Op("mins", unit, cv.formCurve) then return false end
     elseif not Alpha("mins", 0) then
       return false
     end
     -- the minutes texts change at most every 10 s: written once a second
     if long then
       -- "~2:30": rounded to 10 s. D = 100, 110, ... starts at D - 5 s
-      minCurve:ClearPoints()
-      tenCurve:ClearPoints()
-      minCurve:AddPoint(0, 1)
-      tenCurve:AddPoint(0, 3)
+      cv.minCurve:ClearPoints()
+      cv.tenCurve:ClearPoints()
+      cv.minCurve:AddPoint(0, 1)
+      cv.tenCurve:AddPoint(0, 3)
       for D = 100, math.min(MINUTES - 10, limit + 10), 10 do
         local h = ShareAt(D - 5, T, start)
-        minCurve:AddPoint(h, math.floor(D / 60))
-        tenCurve:AddPoint(h, (D % 60) / 10)
+        cv.minCurve:AddPoint(h, math.floor(D / 60))
+        cv.tenCurve:AddPoint(h, (D % 60) / 10)
       end
-      local okM, m = Percent(unit, minCurve)
-      local okD, d = Percent(unit, tenCurve)
+      local okM, m = Percent(unit, cv.minCurve)
+      local okD, d = Percent(unit, cv.tenCurve)
       if not (okM and okD) then return false end
       local okL, txt = pcall(string.format, Fmt(L.fmtMss, cfg), m, d)
       if not okL then return false end
       Text("textL", txt)
       if limit > MINUTES then
         -- "~12 min": rounded to the minute
-        minCurve:ClearPoints()
-        minCurve:AddPoint(0, MINUTES / 60)
+        cv.minCurve:ClearPoints()
+        cv.minCurve:AddPoint(0, MINUTES / 60)
         for M = MINUTES / 60 + 1, math.min(CAP / 60, math.floor(limit / 60) + 1) do
-          minCurve:AddPoint(ShareAt(M * 60 - 30, T, start), M)
+          cv.minCurve:AddPoint(ShareAt(M * 60 - 30, T, start), M)
         end
-        local okN, n = Percent(unit, minCurve)
+        local okN, n = Percent(unit, cv.minCurve)
         if not okN then return false end
         local okT2, txt2 = pcall(string.format, Fmt(L.fmtMin, cfg), n)
         if not okT2 then return false end
@@ -1316,23 +1356,23 @@ local function ShowBand(t, k, T, cfg, long, plate)
   local warn = cfg.warn or 0
   local yellow = (warn > cfg.urgent) and ShareAt(warn, T, start) or red
   if cfg.urgent > 0 then
-    Band(urgentCurve, red, true)
-    if not Op("textU", unit, urgentCurve) then return false end
+    Band(cv.urgentCurve, red, true)
+    if not Op("textU", unit, cv.urgentCurve) then return false end
   elseif not Alpha("textU", 0) then
     return false
   end
   if yellow > red then
-    warnCurve:ClearPoints()
-    if red > 0 then warnCurve:AddPoint(0, OFF) end
-    warnCurve:AddPoint(red, ON)
-    warnCurve:AddPoint(math.min(yellow, 1), OFF)
-    if not Op("textW", unit, warnCurve) then return false end
+    cv.warnCurve:ClearPoints()
+    if red > 0 then cv.warnCurve:AddPoint(0, OFF) end
+    cv.warnCurve:AddPoint(red, ON)
+    cv.warnCurve:AddPoint(math.min(yellow, 1), OFF)
+    if not Op("textW", unit, cv.warnCurve) then return false end
   elseif not Alpha("textW", 0) then
     return false
   end
   if yellow > 0 then
-    Band(normalCurve, yellow, false)
-    if not Op("textN", unit, normalCurve) then return false end
+    Band(cv.normalCurve, yellow, false)
+    if not Op("textN", unit, cv.normalCurve) then return false end
   elseif not Alpha("textN", 1) then
     return false
   end
@@ -1342,26 +1382,26 @@ local function ShowBand(t, k, T, cfg, long, plate)
   local pct = ExecutePercent(cfg.execute)
   local share = pct / 100
   if share > 0 and share < start - 0.001 then
-    exeCurve:ClearPoints()
-    exeCurve:AddPoint(0, 0)
-    exeCurve:AddPoint(share, 0)
+    cv.exeCurve:ClearPoints()
+    cv.exeCurve:AddPoint(0, 0)
+    cv.exeCurve:AddPoint(share, 0)
     local last = share
     for i = 1, #SECONDS do
       local x = SECONDS[i] + shift
       if x > 0 then
         local h = (T * share + x * start) / (T + x)
         if h >= 1 then break end
-        if h > last + 1e-6 then exeCurve:AddPoint(h, SECONDS[i]) last = h end
+        if h > last + 1e-6 then cv.exeCurve:AddPoint(h, SECONDS[i]) last = h end
       end
     end
-    exeCurve:AddPoint(1, CAP)
-    local ok, s = Percent(unit, exeCurve)
+    cv.exeCurve:AddPoint(1, CAP)
+    local ok, s = Percent(unit, cv.exeCurve)
     if not ok then return false end
     local okE, txt = pcall(string.format, ExeFmt(pct, cfg), s)
     if not okE then return false end
     Text("textE", txt)
-    Band(exeGate, share, false)
-    if not Op("exe", unit, exeGate) then return false end
+    Band(cv.exeGate, share, false)
+    if not Op("exe", unit, cv.exeGate) then return false end
   elseif not Alpha("exe", 0) then
     return false
   end
@@ -1529,8 +1569,21 @@ end
 local plateTurn = 0
 local PLATES_PER_TICK = 2
 local list = {}
+local recheckAt = 0
 local function Update()
   ForgetEvaded()
+  -- an enemy that could not be attacked when it was taken into the target, or when its
+  -- nameplate came into view, and can be now
+  if not cur and Hostile("target") then TargetChanged() end
+  local now0 = GetTime()
+  if now0 - recheckAt >= 1 then
+    recheckAt = now0
+    local added = false
+    for token in pairs(platesSeen) do
+      if not plateTracks[token] and Hostile(token) then PlateAdded(token) added = true end
+    end
+    if added then FindPlates() end
+  end
   Resolve()
   local now = GetTime()
   local cycle = ns.CYCLE or CYCLE
@@ -1809,6 +1862,7 @@ local function OnEvent(_, event, a1)
     PlateAdded(a1)
     FindPlates()
   elseif event == "NAME_PLATE_UNIT_REMOVED" then
+    if type(a1) == "string" then platesSeen[a1] = nil end
     PlateRemoved(a1)
   elseif event == "PLAYER_FOCUS_CHANGED" then
     DropOrphan("focus")
@@ -1872,7 +1926,8 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
       Log("off")
       logOn, db.log = false, nil
     elseif msg == "log clear" then
-      db.logLines, nhb = {}, 0
+      db.logLines = {}
+      LogHit()
       Print("%s", L.msgLogClear)
       if logOn then LogHeader("clear") end
     end

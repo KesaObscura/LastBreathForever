@@ -84,6 +84,19 @@ test("every text exists in all 9 languages with the same placeholders", function
   assert(T.esMX == T.esES)
 end)
 
+test("Core.lua keeps room below the limit of 200 local variables", function()
+  -- the game refuses a file whose main part has more than 200 local variables at once
+  local f = assert(io.open(dir .. "../Core.lua"))
+  local src = f:read("*a")
+  f:close()
+  local extra = {}
+  for i = 1, 10 do extra[i] = "local spare" .. i end
+  local ok, err = loadstring(src .. "\n" .. table.concat(extra, "\n"))
+  assert(ok, "fewer than 10 local variables left: " .. tostring(err))
+  for i = 11, 200 do extra[i] = "local spare" .. i end
+  assert(not loadstring(src .. "\n" .. table.concat(extra, "\n")), "the check itself works")
+end)
+
 test("the version in the TOC is the version in the code", function()
   local ns = fresh()
   local toc = io.open(root .. "LastBreathForever.toc"):read("*a")
@@ -2034,6 +2047,128 @@ test("1.1.0, /lbf: a word that is no command lists the commands; data of test bu
   assert(M.chat[#M.chat]:find("not running", 1, true), M.chat[#M.chat])
   SlashCmdList.LASTBREATHFOREVER("")
   assert(ns.optionsWindow and ns.optionsWindow:IsShown(), "/lbf alone opens the settings")
+end)
+
+test("a pause in the hits is no part of the time: the seconds do not climb in it and are right after it", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
+  M.fire("ENCOUNTER_START", 600)
+  fight(10, 0.04)                                  -- 60 % after 10 s
+  local before = seconds(ns)
+  assert(before, "seconds while it is hit")
+  M.tick(6, 0)                                     -- out of reach: no hit for 6 s
+  local s = seconds(ns)
+  assert(s and s <= before + 1, "no climbing while no one hits: " .. before .. " -> " .. tostring(s))
+  M.tick(24, 0)                                    -- half a minute in all
+  for _ = 1, 5 do M.hp = M.hp - 0.04 M.hit() M.tick(1, 0) end   -- 40 %: 10 s left
+  near(seconds(ns), 10, 3, "after the pause (with the pause in the time it would be ~27)")
+end)
+
+test("a pause: an enemy tagged at the pull and killed later is counted from when the hits came back", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  M.hp = M.hp - 0.01 M.hit() M.tick(0.4, 0)
+  M.hp = M.hp - 0.01 M.hit() M.tick(15, 0)         -- two stray hits, then 15 s on other enemies
+  for _ = 1, 8 do M.hp = M.hp - 0.06 M.hit() M.tick(1, 0) end   -- 50 % left at 6 % per second: 8 s
+  local sec = seconds(ns)
+  assert(sec and sec <= 12, "not the 20 s and more of a count that keeps the pause: " .. tostring(sec))
+end)
+
+test("open world: a target looked at before the pull and met again hurt is not taken for full", function()
+  local ns = fresh({ db = { limit = 0 } })
+  local a, b = mob("A"), mob("B")
+  M.target, M.hp = a, 1
+  M.fire("PLAYER_TARGET_CHANGED")                  -- looked at while it idles
+  M.target, M.hp = b, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  a.fighting = true                                -- others brought it to 91 % meanwhile
+  M.target, M.hp = a, 0.91
+  M.fire("PLAYER_TARGET_CHANGED")
+  for _ = 1, 8 do M.hp = M.hp - 0.02 M.hit() M.tick(1, 0) end   -- 75 % at 2 % per second: 37 s
+  near(seconds(ns), 37, 8, "counted from 91 %, not from 100 % (that would read ~23)")
+end)
+
+test("open world: a target met again after half a minute without a hit is counted anew", function()
+  local ns = fresh({ db = { limit = 0 } })
+  fight(6, 0.05)
+  local hp1 = M.hp
+  M.target.guid, M.hp = "mob-2", 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.tick(31, 0)                                    -- it may have reset meanwhile
+  M.target.guid, M.hp = "mob-1", hp1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.tick(0.4, 0)
+  assert(not shown(ns), "no number from the old count")
+end)
+
+test("an enemy that can be attacked only later is followed from then on", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
+  local b = mob("B")
+  b.hostile = false                                -- talking: not attackable yet
+  M.showPlate(1, b)
+  M.target, M.hp = b, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  M.tick(1, 0)
+  assert(not ns.plateTracks.nameplate1, "not followed while it cannot be attacked")
+  b.hostile = true
+  M.tick(1.4, 0)
+  assert(ns.plateTracks.nameplate1, "its nameplate is followed once it can be attacked")
+  for _ = 1, 10 do b.hp = b.hp - 0.04 M.hp = b.hp M.hit(b) M.tick(1, 0) end
+  assert(shown(ns), "and the target's seconds show, without targeting it again")
+end)
+
+test("the same enemy made the focus again keeps its count", function()
+  local ns = fresh({ db = { focus = true } })
+  local f = boss()
+  M.focus = f
+  M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 10 do f.hp = f.hp - 0.04 M.hit(f) M.tick(1, 0) end
+  local s = focusSeconds(ns)
+  assert(s, "focus seconds")
+  M.fire("PLAYER_FOCUS_CHANGED")                   -- the focus key pressed again on the same enemy
+  M.tick(0.4, 0)
+  assert(focusSeconds(ns), "the count is kept")
+end)
+
+test("open world: a target that reset is still found again by its id", function()
+  local ns = fresh()
+  fight(6, 0.05)
+  M.target.evaded = true
+  M.tick(4, 0)
+  local slot
+  for _, t in ipairs(ns.targetSlots) do if t.guid == "mob-1" then slot = t end end
+  assert(slot and not slot.hit, "counted anew, in the same place")
+end)
+
+test("a fight that starts while a frame is dragged ends the drag and keeps the place", function()
+  local ns = fresh()
+  SlashCmdList.LASTBREATHFOREVER("unlock")
+  ns.hud.scripts.OnDragStart(ns.hud)
+  M.center = { 300, 200 }
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  assert(ns.db.locked == true and ns.views[1].moving == nil, "locked, the drag is over")
+  assert(ns.db.point and ns.db.point[1] == 300 and ns.db.point[2] == 200, "the place is kept")
+end)
+
+test("the game refuses the first question about an enemy: the next hit asks again", function()
+  local n = 0
+  local ns = fresh({ db = { limit = 0 }, setup = function()
+    local real = UnitHealthPercent
+    UnitHealthPercent = function(...) n = n + 1 if n == 1 then error("refused") end return real(...) end
+  end })
+  fight(10, 0.04)
+  assert(n > 1 and shown(ns), "seconds although the first answer was refused")
+end)
+
+test("a frame switched off loses its seconds at once", function()
+  local ns = fresh()
+  fight(8, 0.05)
+  assert(shown(ns))
+  ns.db.target = false
+  ns.Apply()
+  assert(ns.views[1].track == nil and not shown(ns), "nothing left of the round being worked out")
 end)
 
 for _, t in ipairs(tests) do

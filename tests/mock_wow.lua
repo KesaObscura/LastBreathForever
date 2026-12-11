@@ -70,6 +70,8 @@ local function Curve(step)
   function c:ClearPoints() self.pts = {} end
   function c:AddPoint(x, y)
     if SECRET[x] ~= nil or SECRET[y] ~= nil then error("AddPoint: secret") end
+    local last = self.pts[#self.pts]
+    if last and x <= last[1] then error("AddPoint: " .. tostring(x) .. " after " .. tostring(last[1]), 2) end
     table.insert(self.pts, { x, y })
   end
   function c:Eval(x)
