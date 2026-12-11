@@ -7,7 +7,7 @@ local GOLD, GREY = Skin.GOLD, Skin.GREY
 
 local COL, PAD, ROW = 370, 18, 30   -- three columns: target | focus | nameplates
 local W = 3 * COL
-local VALUE_X = 190 -- where the values of the steppers start, from the label's left edge
+local VALUE_X = 194 -- where the values of the steppers start, from the label's left edge
 local win
 local registry = {} -- everything with a Refresh (made anew with the window)
 local openList    -- the open list of a dropdown: one at a time
@@ -137,7 +137,7 @@ local function Stepper(parent, text, tip, get, set, o, enabledIf)
   s.minus = ArrowButton(parent, -1)
   s.minus:SetPoint("LEFT", s.label, "LEFT", VALUE_X, 0)
   s.field = CreateFrame("Frame", nil, parent)
-  s.field:SetSize(100, 20) -- one width for all: room for "Class: 20 %"
+  s.field:SetSize(92, 20) -- one width for all: room for "Class: 20 %"
   s.field:SetPoint("LEFT", s.minus, "RIGHT", 4, 0)
   Skin.Field(s.field)
   s.value = Label(s.field, "", "GameFontHighlight")
@@ -641,7 +641,7 @@ Build = function()
   control(lang, langTip, lock, reset)
   win:SetHeight(-(y - 22 - 16))
   win.widgets = { show = show, sameAs = sameAs, lang = lang, lock = lock, reset = reset,
-    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute, showTarget = showTarget, platesOff = platesOff,
+    plates = plates, allPlates = allPlates, plateSame = plateSame, plateRows = plateRows, plateY = plateY, plateX = plateX, plateAt = plateAt, warn = warn, execute = execute, note = note, showTarget = showTarget, platesOff = platesOff,
     leftRows = leftRows, rightRows = rightRows }
   ns.optionsWindow = win
 end

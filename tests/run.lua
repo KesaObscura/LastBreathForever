@@ -1749,6 +1749,11 @@ test("1.1.0, yellow and execute per frame: old one-for-all values carry over; th
   assert(w.leftRows[15]:IsEnabled() and not w.rightRows[15]:IsEnabled(), "target live, focus follows")
   assert(gold and grey and gold[1] ~= grey[1], "the label of a greyed column is grey")
   assert(w.leftRows[1].point[4] == w.leftRows[22 - 1].point[4], "one place for the arrows")
+  assert(w.warn.field.w == w.execute.field.w and w.warn.field.w == w.plateY.field.w
+    and w.warn.field.w == w.plateAt.field.w, "one width for every value field")
+  -- every row ends before its column does (the third: where the rows of the last build ended)
+  assert(194 + 22 + 4 + w.warn.field.w + 4 + 22 <= 338, "the rows got longer")
+  assert(w.note.w <= 2 * 370 - 2 * 18 - 4, "the note stays beside the nameplate column")
   -- counting off: its box stays live under the greyed column
   w.plates.checked = false w.plates.scripts.OnClick(w.plates)
   assert(w.plates:IsEnabled() and not w.plateRows[19]:IsEnabled(), "the box stays live")
