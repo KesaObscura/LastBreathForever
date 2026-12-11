@@ -446,7 +446,8 @@ local function Hit(t)
     -- is no part of the time the health was lost in: all but one usual gap of it is taken out
     local gap = t.hits > 1 and (t.lastHit - t.hit - t.paused) / (t.hits - 1) or 0
     t.prevHit, t.prevPaused = t.lastHit, t.paused
-    if now - t.lastHit > math.max(PAUSE, 4 * gap) then t.paused = t.paused + (now - t.lastHit - gap) end
+    -- (from the second hit on: one hit alone says nothing about the usual gap)
+    if t.hits > 1 and now - t.lastHit > math.max(PAUSE, 4 * gap) then t.paused = t.paused + (now - t.lastHit - gap) end
   end
   t.hits = t.hits + 1
   if t.hits > t.maxHits then t.maxHits = t.hits end
@@ -491,7 +492,7 @@ local function Counting(t, cfg)
   return Wanted(t.unit, cfg)
 end
 local function Ready(t, plate)
-  return t.hits >= (plate and MIN_HITS_PLATE or MIN_HITS) and GetTime() - t.hit >= MIN_TIME
+  return t.hits >= (plate and MIN_HITS_PLATE or MIN_HITS) and GetTime() - t.hit - t.paused >= MIN_TIME
 end
 
 -- on a boss the damage builds up over the first seconds (the tank alone, then everyone); other
@@ -677,6 +678,7 @@ local function ForgetAll()
   for _, t in ipairs(targetSlots) do Clear(t, "all") t.used = 0 end
   for _, t in pairs(plateTracks) do Clear(t, "all") end
   for unit in pairs(platesOf) do DropOrphan(unit) end
+  for token in pairs(platesSeen) do platesSeen[token] = nil end
   Clear(focusTrack, "all")
   useCount = 0
   cur = nil
@@ -1836,8 +1838,8 @@ local function OnEvent(_, event, a1)
     pcall(pf.RegisterEvent, pf, "UNIT_COMBAT")
     -- when the game says the target's or the focus's health changed (the time only)
     local hf = CreateFrame("Frame")
-    hf:SetScript("OnEvent", function(_, _, u)
-      if u == "target" or u == "focus" then
+    hf:SetScript("OnEvent", function(_, e, u)
+      if e == "UNIT_HEALTH" and (u == "target" or u == "focus") then
         healthAt[u] = GetTime()
         if logOn then LogHit(u == "target" and "ut" or "uf", healthAt[u]) end
       end

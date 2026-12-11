@@ -2103,7 +2103,7 @@ test("open world: a target met again after half a minute without a hit is counte
   M.tick(31, 0)                                    -- it may have reset meanwhile
   M.target.guid, M.hp = "mob-1", hp1
   M.fire("PLAYER_TARGET_CHANGED")
-  M.tick(0.4, 0)
+  M.hp = M.hp - 0.05 M.hit() M.tick(0.4, 0)
   assert(not shown(ns), "no number from the old count")
 end)
 
@@ -2175,6 +2175,54 @@ test("a frame switched off loses its seconds at once", function()
   ns.db.target = false
   ns.Apply()
   assert(ns.views[1].track == nil and not shown(ns), "nothing left of the round being worked out")
+end)
+
+test("a pause right after the first hit: no false ~1 s when the next hits come together", function()
+  local ns = fresh({ db = { limit = 0 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  M.hp = 0.80 M.hit() M.tick(5, 0)
+  M.hp = 0.74 M.hit() M.hp = 0.68 M.hit()
+  for _ = 1, 10 do
+    M.tick(0.2, 0)
+    local sec = seconds(ns)
+    assert(not sec or sec >= 8, "a mob at 68 % a few seconds from death: " .. tostring(sec))
+  end
+end)
+
+test("solo: a hit counts once its damage shows in the health, the seconds do not jump up at the hit", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.lag = 0.3 end })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 8 do M.hp = M.hp - 0.04 M.hit() M.tick(2, 0) end
+  local before = seconds(ns)
+  M.hp = M.hp - 0.04 M.hit()
+  M.tick(0.2, 0)                                   -- the hit is known, its damage not yet
+  local at = seconds(ns)
+  assert(before and at and at <= before, "no jump up at the hit: " .. tostring(before) .. " -> " .. tostring(at))
+end)
+
+test("a boss in a group: the first seconds of the pull count less, and the number shows after 10 s of the fight", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
+  M.fire("ENCOUNTER_START", 600)
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 8 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end
+  assert(not shown(ns), "8 % lost after 9 s: wait")
+  for _ = 1, 2 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end
+  assert(shown(ns), "after 10 s of the fight (not 10 s of the shortened time)")
+  -- 11 s of fight; (11 - 3) * 0.90 / 0.10 = 72 (an even rate from the first hit: 99)
+  near(seconds(ns), 72, 4, "boss, the pull counted less")
+end)
+
+test("a target that can be attacked only later is counted without targeting it again", function()
+  local ns = fresh({ db = { limit = 0, plates = false } })
+  local b = mob("B")
+  b.hostile = false
+  M.target, M.hp = b, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  b.hostile = true
+  M.tick(0.4, 0)
+  for _ = 1, 10 do M.hp = M.hp - 0.04 M.hit(b) M.tick(1, 0) end
+  assert(shown(ns), "the target's seconds")
 end)
 
 for _, t in ipairs(tests) do
