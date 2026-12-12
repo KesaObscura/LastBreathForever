@@ -515,9 +515,10 @@ local function Boss(unit)
   if encounter then return true end
   return Plain(UnitLevel, unit) == -1 or Plain(UnitClassification, unit) == "worldboss"
 end
+-- a group of three or more (two deal damage as evenly as one: they count as solo)
 local function Grouped()
   local n = Plain(GetNumGroupMembers)
-  return type(n) == "number" and n > 0 and n or false
+  return type(n) == "number" and n > 2 and n or false
 end
 -- inside a dungeon or a raid
 local function Dungeon()
@@ -1524,9 +1525,8 @@ local function Work(clock, t0)
       -- between hits before it. Pauses are no part of the time
       local now = GetTime()
       local unit = t.unit
-      -- alone, or two in the open world: the damage is even from the first hit
       local group, inside = Grouped(), Dungeon()
-      local solo = not group or (group <= 2 and not inside)
+      local solo = not group
       local last, hits, paused = t.lastHit, t.hits, t.paused
       local role = t == chosen.target and "target" or t == chosen.focus and "focus"
       if solo and role and hits >= 3 and now - last < HEALTH_LAG and (healthAt[role] or 0) < last then
@@ -1557,14 +1557,14 @@ local function Work(clock, t0)
           j.T, j.shift = math.max(T - EARLY, EARLY_SHARE * T), 0
         end
       end
-      if j.T < 0.5 then j.T = 0.5 end
+      if j.T < 0.5 then j.T = 0.5 end -- (never needed while a count shows only after MIN_TIME)
       if logOn and not j.plate then
         -- what the seconds of the target's and the focus's frame are worked out from
         pcall(function()
           local who = ""
           for i = 1, ncs do who = who .. (cs[i] == views[1] and "t" or cs[i] == views[2] and "f" or "p") end
           Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d paused=%.2f", j.T, j.shift, gap, hits, paused),
-            Boss(unit) and "boss" or solo and "solo" or inside and "dungeon" or "group", group or 0)
+            solo and "solo" or (inside and not Boss(unit)) and "dungeon" or Boss(unit) and "boss" or "group", group or 0)
         end)
       end
       shift = j.shift
@@ -1712,11 +1712,22 @@ end
 -- the target met again has a nameplate whose count went on while the target's own stood still:
 -- the nameplate's count is the one to use
 local function Missed()
-  local p = platesOf.target
-  if cur and cur.hit and p and p.hit and p.lastHit - cur.lastHit > PAUSE then
-    local guid = cur.guid
-    Clear(cur, "missed")
-    cur.guid = guid
+  if not (cur and cur.hit and cur.away) then return end
+  -- a count that heard the hits while the target was away: its nameplate's, or the focus's when
+  -- the focus is the same enemy; it must have begun before the target's last hit
+  local w = platesOf.target
+  if not (w and w.hit) and focusTrack.hit and Bool(UnitIsUnit, "target", "focus") == true then w = focusTrack end
+  if w and w.hit and w.hit <= cur.lastHit then
+    if w.lastHit > cur.lastHit then
+      -- it was hit meanwhile: that count is the one to use
+      local guid = cur.guid
+      Clear(cur, "missed")
+      cur.guid = guid
+    else
+      cur.away = nil -- no one hit it: a pause like any other
+    end
+  elseif not Grouped() then
+    cur.away = nil -- nothing heard it, and alone no one else hits it: a pause
   end
 end
 

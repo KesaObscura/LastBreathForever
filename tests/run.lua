@@ -1640,7 +1640,7 @@ test("/lbf selftest: every setting in turn, no errors, the player's settings com
   for _ = 1, 110 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
   local done = chatHas("self-test done")
   assert(done and done:find("No errors", 1, true) and done:find("in combat", 1, true), tostring(done))
-  assert(done:find("seconds on screen in %d+ of %d+ steps"), "it says in how many steps seconds were tested: " .. done)
+  assert(done:find("worked out in %d+ of %d+ steps"), "it says in how many steps seconds were tested: " .. done)
   local n = tonumber(done:match("(%d+) of %d+ settings"))
   assert(n and n > 60, "steps: " .. tostring(n))
   assert(ns.db.selftestBackup == nil)
@@ -2299,8 +2299,20 @@ test("in a party outside a dungeon the even damage of one or two players is not 
     M.combat = true M.fire("PLAYER_REGEN_DISABLED")
     local left = steady(25, 0.02)
     local sec = seconds(ns)
-    assert(sec and math.abs(sec - left) <= 0.25 * left, "party of " .. size .. ", open world: " .. tostring(sec) .. " for " .. left)
+    -- two count as solo (exact), more by the milder group rule
+    local tol = size == 2 and 0.1 or 0.25
+    assert(sec and math.abs(sec - left) <= tol * left, "party of " .. size .. ", open world: " .. tostring(sec) .. " for " .. left)
   end
+  -- two in a dungeon count as solo too
+  local duo = fresh({ db = { limit = 0 }, setup = function(m) m.group = 2 m.instance = "party" end })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  local l2 = steady(25, 0.02)
+  near(seconds(duo), l2, 0.1 * l2, "two in a dungeon")
+  -- a raid is a dungeon as well
+  local raid = fresh({ db = { limit = 0 }, setup = function(m) m.group = 20 m.raid = true m.instance = "raid" end })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  steady(25, 0.02)
+  near(seconds(raid), 0.6 * 26 * 0.5 / 0.5, 2, "raid trash")
   -- in the dungeon the trash rule holds
   local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 m.instance = "party" end })
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
@@ -2308,8 +2320,8 @@ test("in a party outside a dungeon the even damage of one or two players is not 
   near(seconds(ns), 0.6 * 26 * 0.5 / 0.5, 2, "dungeon trash")
 end)
 
-test("open world: a target left while others go on hitting it reads right when it is met again", function()
-  for _, size in ipairs({ 0, 5 }) do
+test("open world: a target left while the group goes on hitting it reads right when it is met again", function()
+  for _, size in ipairs({ 5 }) do
     local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = size end })
     M.combat = true M.fire("PLAYER_REGEN_DISABLED")
     steady(10, 0.01)                               -- 90 %
@@ -2405,6 +2417,72 @@ test("solo: no jump at a hit when the target's count began on its nameplate", fu
     end
   end
   assert(lo and hi - lo <= 3, "within one gap the seconds only count down: " .. tostring(lo) .. " to " .. tostring(hi))
+end)
+
+test("open world: a target left that no one hit meanwhile: the time away is a pause", function()
+  -- alone without nameplates, alone with its nameplate in view, in a group with its nameplate
+  for _, case in ipairs({ { 0, false }, { 0, true }, { 5, true } }) do
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = case[1] end })
+    local a, b = mob("a"), mob("b")
+    if case[2] then M.showPlate(1, a) M.showPlate(2, b) end
+    M.target, M.hp = a, 1
+    M.fire("PLAYER_TARGET_CHANGED")
+    M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+    for _ = 1, 5 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+    M.target, M.hp = b, 1
+    M.fire("PLAYER_TARGET_CHANGED")
+    M.tick(20, 0)                                  -- 20 s on the other one; no one hits a
+    M.target, M.hp = a, a.hp
+    M.fire("PLAYER_TARGET_CHANGED")
+    for _ = 1, 8 do a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+    local left, sec = a.hp / 0.02, seconds(ns)
+    assert(sec and sec <= 1.5 * left and sec >= 0.6 * left,
+      "group " .. case[1] .. (case[2] and ", nameplate" or "") .. ": " .. tostring(sec) .. " for " .. left)
+  end
+end)
+
+test("open world: a nameplate that came into view while the target was away does not replace the older count", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
+  local a, b = mob("a"), mob("b")
+  M.target, M.hp = a, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 20 do a.hp = a.hp - 0.01 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  M.target, M.hp = b, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.tick(7, 0)
+  M.showPlate(1, a)
+  for _ = 1, 5 do a.hp = a.hp - 0.01 M.hit(a) M.tick(1, 0) end
+  M.target, M.hp = a, a.hp
+  M.fire("PLAYER_TARGET_CHANGED")
+  a.hp = a.hp - 0.01 M.hp = a.hp M.hit(a) M.tick(0.6, 0)
+  assert(seconds(ns), "the old count shows at the first hit, not the sign of a new one")
+end)
+
+test("a new target leaves the focus frame as it is, a new focus the target frame", function()
+  local ns = fresh({ db = { limit = 0, focus = true } })
+  local a, b, c = mob("a"), mob("b"), mob("c")
+  M.target, M.hp, M.focus = a, 1, b
+  M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 10 do
+    a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a)
+    b.hp = b.hp - 0.01 M.hit(b) M.tick(1, 0)
+  end
+  local function has(v) for _, cl in ipairs(v.cells) do if cl.frame:IsShown() then return true end end return false end
+  assert(has(ns.views[1]) and has(ns.views[2]), "both frames show seconds")
+  M.target, M.hp = c, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  assert(has(ns.views[2]), "the focus frame keeps its seconds at a change of target")
+  assert(not has(ns.views[1]), "the target frame is emptied")
+  M.target, M.hp = a, a.hp
+  M.fire("PLAYER_TARGET_CHANGED")
+  a.hp = a.hp - 0.02 M.hp = a.hp M.hit(a) M.tick(1, 0)
+  assert(has(ns.views[1]), "the target's seconds are back")
+  M.focus = c
+  M.fire("PLAYER_FOCUS_CHANGED")
+  assert(has(ns.views[1]), "the target frame keeps its seconds at a change of focus")
+  assert(not has(ns.views[2]), "the focus frame is emptied")
 end)
 
 for _, t in ipairs(tests) do

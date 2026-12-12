@@ -181,8 +181,8 @@ do
       -- "No errors" only when seconds were on screen to be tested
       local verdict = ""
       if #errors == 0 then
-        verdict = numbers == 0 and " Nothing was tested: no seconds were on screen. Run it while you fight your target."
-          or string.format(" No errors (seconds on screen in %d of %d steps).", numbers, total)
+        verdict = numbers == 0 and " Nothing was tested: there were no seconds to work out. Run it while you fight your target."
+          or string.format(" No errors (the seconds were worked out in %d of %d steps).", numbers, total)
       end
       ns.Print("self-test done: %d of %d settings in %d s (%s), your settings are back.%s", done, total, secs,
         where, verdict)
