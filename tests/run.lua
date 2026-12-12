@@ -806,7 +806,7 @@ test("/lbf log: off by default; on, it writes hits, counts and rounds, no names;
   for _, c in ipairs({ "T", "f", "h", "c", "w", "C+" }) do assert(seen[c], "no line " .. c) end
   local cline
   for _, l in ipairs(ns.db.logLines) do if l:find(" c ", 1, true) then cline = l end end
-  assert(cline:find("^[%d.]+ c %d+ t T=[%d.]+ shift=[%-%d.]+ gap=[%d.]+ hits=%d+ paused=[%d.]+ %a+$"), "round line: " .. cline)
+  assert(cline:find("^[%d.]+ c %d+ t T=[%d.]+ shift=[%-%d.]+ gap=[%d.]+ hits=%d+ paused=[%d.]+ %a+ %d+$"), "round line: " .. cline)
   -- a new target ends the old count
   local z = boss()
   z.guid = "z"
@@ -1013,7 +1013,7 @@ test("target no longer hit for a while: the dim sign instead of the number, back
 end)
 
 test("group: the number waits for 10 s and 3 %, or 20 % lost", function()
-  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 m.instance = "party" end })
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
   for _ = 1, 6 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end     -- 94 % after 6 s
   assert(not shown(ns) and waiting(ns), "group, 6 % lost after 6 s: wait")
@@ -1098,7 +1098,7 @@ end)
 local function mob(guid) return { exists = true, hostile = true, guid = guid, class = "elite", level = 30, hp = 1 } end
 
 test("nameplates: the boss is counted while an add is the target; its seconds at once", function()
-  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.secretGuid = true m.group = 5 end })
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.secretGuid = true m.group = 5 m.instance = "party" end })
   local b, add = mob("boss"), mob("add")
   M.showPlate(1, b) M.showPlate(2, add)
   M.target, M.hp = add, 1
@@ -2055,7 +2055,7 @@ test("1.1.0, /lbf: a word that is no command lists the commands; data of test bu
   assert(ns.optionsWindow and ns.optionsWindow:IsShown(), "/lbf alone opens the settings")
 end)
 
-test("a pause in the hits is no part of the time: the seconds do not climb in it and are right after it", function()
+test("a pause in the hits is no part of the time: the seconds stand still in it and are right after it", function()
   local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
   M.fire("ENCOUNTER_START", 600)
   fight(10, 0.04)                                  -- 60 % after 10 s
@@ -2063,8 +2063,11 @@ test("a pause in the hits is no part of the time: the seconds do not climb in it
   assert(before, "seconds while it is hit")
   M.tick(6, 0)                                     -- out of reach: no hit for 6 s
   local s = seconds(ns)
-  assert(s and s <= before + 1, "no climbing while no one hits: " .. before .. " -> " .. tostring(s))
-  M.tick(24, 0)                                    -- half a minute in all
+  -- of a long gap 4 s count, no more: 10 s + a gap + 4 s, less the 3 s of the pull, at 60 %
+  near(s, (10 + 1 + 4 - 3) * 0.6 / 0.4, 2, "4 s of the gap count")
+  M.tick(2, 0)
+  near(seconds(ns), s, 1, "no climbing after that")
+  M.tick(22, 0)                                    -- half a minute in all
   for _ = 1, 5 do M.hp = M.hp - 0.04 M.hit() M.tick(1, 0) end   -- 40 %: 10 s left
   near(seconds(ns), 10, 3, "after the pause (with the pause in the time it would be ~27)")
 end)
@@ -2250,12 +2253,132 @@ test("solo: the seconds above a nameplate that is neither target nor focus do no
   assert(n > 10, "seconds above the nameplate were read: " .. n)
 end)
 
-test("a pause after the very first hit stays in the time (one hit says nothing about the usual gap)", function()
+test("a wait after the very first hit: 4 s of it count, the time never comes down to nothing", function()
   local ns = fresh({ db = { limit = 0 } })
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
   M.hp = 0.95 M.hit() M.tick(6, 0)
   M.hp = 0.90 M.hit()
-  assert(ns.views[1].track and ns.views[1].track.paused == 0, "nothing taken out after one hit")
+  near(ns.views[1].track.paused, 2, 0.01, "taken out of a wait of 6 s")
+end)
+
+-- steady damage: `rate` per second for `n` seconds; the seconds left at that rate
+local function steady(n, rate)
+  for _ = 1, n do M.hp = M.hp - rate M.hit() M.tick(1, 0) end
+  return M.hp / rate
+end
+
+test("in a party outside a dungeon the even damage of one or two players is not counted down", function()
+  for _, size in ipairs({ 2, 5 }) do
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = size end })
+    M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+    local left = steady(25, 0.02)
+    local sec = seconds(ns)
+    assert(sec and math.abs(sec - left) <= 0.25 * left, "party of " .. size .. ", open world: " .. tostring(sec) .. " for " .. left)
+  end
+  -- in the dungeon the trash rule holds
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 m.instance = "party" end })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  local left = steady(25, 0.02)
+  near(seconds(ns), 0.6 * 26 * 0.5 / 0.5, 2, "dungeon trash")
+end)
+
+test("open world: a target left while others go on hitting it reads right when it is met again", function()
+  for _, size in ipairs({ 0, 5 }) do
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = size end })
+    M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+    steady(10, 0.01)                               -- 90 %
+    local hp1 = M.hp
+    for _ = 1, 3 do                                -- three times away for 6 s; it loses 1 % per second
+      M.target.guid, M.hp = "other", 1
+      M.fire("PLAYER_TARGET_CHANGED") M.tick(6, 0)
+      hp1 = hp1 - 0.06
+      M.target.guid, M.hp = "boss", hp1
+      M.fire("PLAYER_TARGET_CHANGED")
+      M.hp = M.hp + 0.01
+      hp1 = steady(4, 0.01) * 0.01
+    end
+    local left, sec = hp1 / 0.01, seconds(ns)
+    assert(sec and math.abs(sec - left) <= 0.25 * left, "group " .. size .. ": " .. tostring(sec) .. " for " .. left)
+  end
+end)
+
+test("open world: the target met again uses its nameplate's count when that one saw the hits", function()
+  local ns = fresh({ db = { limit = 0 } })
+  local a, b = mob("a"), mob("b")
+  M.showPlate(1, a) M.showPlate(2, b)
+  M.target, M.hp = a, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 10 do a.hp = a.hp - 0.01 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  M.target, M.hp = b, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  for _ = 1, 12 do a.hp = a.hp - 0.01 M.hit(a) M.tick(1, 0) end   -- a pet goes on: 78 %
+  M.target, M.hp = a, a.hp
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.tick(0.4, 0)
+  near(seconds(ns), 78, 78 * 0.15, "at once, from the nameplate's count")
+  for _ = 1, 4 do a.hp = a.hp - 0.01 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  near(seconds(ns), 74, 74 * 0.15, "and after more hits")
+end)
+
+test("a quick burst and then no hit: no small red number on a healthy enemy, no error", function()
+  for _, size in ipairs({ 0, 5 }) do
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = size end })
+    M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+    local chat = #M.chat
+    for _ = 1, 3 do M.hp = M.hp - 0.03 M.hit() M.tick(0.2, 0) end   -- 91 % in 0.4 s
+    for _ = 1, 40 do
+      M.tick(0.2, 0)
+      local sec = seconds(ns)
+      -- (9 % in 2 s is all that is known at first: 12 s in a group; never the red of the last 10 s)
+      assert(not sec or sec >= 11, "group " .. size .. ", 91 % and no one hits: " .. tostring(sec))
+      assert(not red(ns), "red")
+    end
+    local left = steady(12, 0.015)                 -- 73 % at 1.5 % per second: 49 s
+    local sec = seconds(ns)
+    assert(sec and sec >= 0.6 * left, "after the wait: " .. tostring(sec) .. " for " .. left)
+    assert(#M.chat == chat, "nothing in the chat")
+  end
+  -- three hits in the same moment
+  local ns = fresh({ db = { limit = 0 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  local chat = #M.chat
+  for _ = 1, 3 do M.hp = M.hp - 0.03 M.hit() end
+  M.tick(9, 0)
+  M.hp = M.hp - 0.03 M.hit() M.tick(6, 0)
+  assert(#M.chat == chat, "hits in one moment: " .. tostring(M.chat[#M.chat]))
+end)
+
+test("slow hits after a quick opener are no pauses: the time goes on", function()
+  local ns = fresh({ db = { limit = 0 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 4 do M.hp = M.hp - 0.01 M.hit() M.tick(0.2, 0) end
+  for _ = 1, 10 do
+    M.tick(4.2, 0) M.hp = M.hp - 0.044 M.hit() M.tick(0.2, 0)   -- 1 % per second
+    local sec, left = seconds(ns), M.hp / 0.01
+    assert(not sec or sec >= 0.6 * left, "after " .. _ .. " slow hits: " .. tostring(sec) .. " for " .. left)
+  end
+  assert(seconds(ns), "a number at the end")
+end)
+
+test("solo: no jump at a hit when the target's count began on its nameplate", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.lag = 0.3 end })
+  local a = mob("a")
+  M.showPlate(1, a)
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  a.hp = a.hp - 0.02 M.hit(a) M.tick(1, 0)         -- hit before it is the target
+  M.target, M.hp = a, a.hp
+  M.fire("PLAYER_TARGET_CHANGED")
+  local lo, hi
+  for i = 1, 10 do
+    a.hp = a.hp - 0.04 M.hp = a.hp M.hit(a)
+    for _ = 1, 10 do
+      M.tick(0.2, 0)
+      local sec = seconds(ns)
+      if i == 10 and sec then lo, hi = math.min(lo or sec, sec), math.max(hi or sec, sec) end
+    end
+  end
+  assert(lo and hi - lo <= 3, "within one gap the seconds only count down: " .. tostring(lo) .. " to " .. tostring(hi))
 end)
 
 for _, t in ipairs(tests) do

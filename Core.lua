@@ -14,7 +14,7 @@ local TICK = 0.2
 local MIN_HITS = 3         -- hits on the target before an estimate shows
 local MIN_TIME = 2         -- seconds since the first hit before an estimate shows
 local EARLY = 3            -- a boss fight: seconds of the pull not counted (the tank alone)
-local EARLY_SHARE = 0.6    -- ... at most this share of the time is left; group trash: always this share
+local EARLY_SHARE = 0.6    -- ... but at least this share of the time counts; trash in a dungeon or raid: always this share
 local STALE = 30           -- a target met again after this long without a hit is counted anew
 local PAUSE = 4            -- no hit for this long (and four times the usual gap): the time stands still
 local HEALTH_LAG = 0.4     -- solo: the health follows a hit; the hit counts once it did, at the latest after this
@@ -432,6 +432,7 @@ local function Clear(t, why)
   if t.hit then Log("x", t.id, why) end -- a count ends, and what ended it
   t.guid, t.hit, t.lastHit, t.hits = nil, nil, nil, 0
   t.paused, t.prevHit, t.prevPaused = 0, nil, 0
+  t.away = nil
   for _, g in ipairs(t.gates) do g:SetAlpha(0) end
   -- only a unit known to be out of combat may count as full (when the game does not say:
   -- the narrow bands, which cost at most 1.25 % on a full one)
@@ -442,12 +443,18 @@ local function Hit(t)
   if not t then return end
   local now = GetTime()
   if t.hit then
-    -- a pause before this hit (crowd control, a boss out of reach, everyone on another enemy)
-    -- is no part of the time the health was lost in: all but one usual gap of it is taken out
-    local gap = t.hits > 1 and (t.lastHit - t.hit - t.paused) / (t.hits - 1) or 0
     t.prevHit, t.prevPaused = t.lastHit, t.paused
-    -- (from the second hit on: one hit alone says nothing about the usual gap)
-    if t.hits > 1 and now - t.lastHit > math.max(PAUSE, 4 * gap) then t.paused = t.paused + (now - t.lastHit - gap) end
+    if t.away then
+      -- the target was away and is back: what hit it meanwhile was not seen, so the gap is no pause
+      t.away = nil
+    else
+      -- a pause before this hit (crowd control, a boss out of reach, everyone on another enemy)
+      -- is no part of the time the health was lost in: of a long gap only PAUSE seconds count
+      -- (or four usual gaps, when that is more)
+      local gap = t.hits > 1 and (t.lastHit - t.hit - t.paused) / (t.hits - 1) or 0
+      local most = math.max(PAUSE, 4 * gap)
+      if now - t.lastHit > most then t.paused = t.paused + (now - t.lastHit - most) end
+    end
   end
   t.hits = t.hits + 1
   if t.hits > t.maxHits then t.maxHits = t.hits end
@@ -503,7 +510,13 @@ local function Boss(unit)
 end
 local function Grouped()
   local n = Plain(GetNumGroupMembers)
-  return type(n) == "number" and n > 0
+  return type(n) == "number" and n > 0 and n or false
+end
+-- inside a dungeon or a raid
+local function Dungeon()
+  local ok, _, kind = pcall(IsInInstance)
+  if not ok or IsSecret(kind) then return false end
+  return kind == "party" or kind == "raid"
 end
 -- how much must be lost since the start before a number shows
 local function LostNeeded(unit, full, T)
@@ -539,6 +552,7 @@ local function TargetChanged()
     best.guid = guid
     cur = best
   end
+  if cur.hit then cur.away = true end -- met again: its hits were not seen meanwhile
   useCount = useCount + 1
   cur.used = useCount
   Log("T", cur.id, cur.hit and "known" or "new")
@@ -1503,10 +1517,12 @@ local function Work(clock, t0)
       -- between hits before it. Pauses are no part of the time
       local now = GetTime()
       local unit = t.unit
-      local solo = not Grouped()
+      -- alone, or two in the open world: the damage is even from the first hit
+      local group, inside = Grouped(), Dungeon()
+      local solo = not group or (group <= 2 and not inside)
       local last, hits, paused = t.lastHit, t.hits, t.paused
-      if solo and (unit == "target" or unit == "focus") and hits >= 3 and now - last < HEALTH_LAG
-          and (healthAt[unit] or 0) < last then
+      local role = t == chosen.target and "target" or t == chosen.focus and "focus"
+      if solo and role and hits >= 3 and now - last < HEALTH_LAG and (healthAt[role] or 0) < last then
         -- solo: the health follows the hit a moment later; until then the hit is not counted
         -- (target and focus: only for them the game says when the health changed)
         last, hits, paused = t.prevHit, hits - 1, t.prevPaused
@@ -1522,25 +1538,26 @@ local function Work(clock, t0)
         t.since = T
       else
         -- the time runs on between hits, but stands still in a pause
-        if u <= math.max(PAUSE, 4 * gap) then T = T + u else T = T + gap end
+        T = T + math.min(u, math.max(PAUSE, 4 * gap))
         t.since = T -- the time the fight on it has lasted: how much must be lost goes by this
         if solo then
           j.T, j.shift = T, 0
-        elseif Boss(unit) then
+        elseif inside and not Boss(unit) then
+          -- trash in a dungeon dies faster at its end than at its start (the group turns to it)
+          j.T, j.shift = EARLY_SHARE * T, 0
+        else
           -- the first seconds of a pull (the tank alone) say too little
           j.T, j.shift = math.max(T - EARLY, EARLY_SHARE * T), 0
-        else
-          -- group trash dies faster at its end than at its start (the group turns to it)
-          j.T, j.shift = EARLY_SHARE * T, 0
         end
       end
+      if j.T < 0.5 then j.T = 0.5 end
       if logOn and not j.plate then
         -- what the seconds of the target's and the focus's frame are worked out from
         pcall(function()
           local who = ""
           for i = 1, ncs do who = who .. (cs[i] == views[1] and "t" or cs[i] == views[2] and "f" or "p") end
           Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d paused=%.2f", j.T, j.shift, gap, hits, paused),
-            Boss(unit) and "boss" or Grouped() and "group" or "solo")
+            Boss(unit) and "boss" or solo and "solo" or inside and "dungeon" or "group", group or 0)
         end)
       end
       shift = j.shift
@@ -1669,11 +1686,23 @@ ns.Update = Update
 ns.ForceCycle = function() forceCycle = true end
 -- a new target or focus: the cycle running is dropped at once with all it has not written yet
 -- (it would read the new unit through the old count), the old seconds are hidden
-local function DropCycle()
+-- (only the frame whose unit changed is emptied; the other one keeps what it shows)
+local function DropCycle(view)
   for i = 1, nJobs do for k = 1, jobs[i].n do jobs[i].views[k].longAt = nil end end
   qi, qk, np = nJobs + 1, 0, 0
   forceCycle = true
-  for _, v in ipairs(views) do HideCells(v) v.longAt = nil end
+  for _, v in ipairs(views) do v.longAt = nil end
+  if view then HideCells(view) end
+end
+-- the target met again has a nameplate whose count went on while the target's own stood still:
+-- the nameplate's count is the one to use
+local function Missed()
+  local p = platesOf.target
+  if cur and cur.hit and p and p.hit and p.lastHit - cur.lastHit > PAUSE then
+    local guid = cur.guid
+    Clear(cur, "missed")
+    cur.guid = guid
+  end
 end
 
 ------------------------------------------------------------------------
@@ -1867,9 +1896,10 @@ local function OnEvent(_, event, a1)
   elseif event == "PLAYER_TARGET_CHANGED" then
     DropOrphan("target")
     TargetChanged()
-    DropCycle()
+    DropCycle(views[1])
     acc = TICK
     FindPlates()
+    Missed()
     if views[1] then Place(views[1]) end
     if views[2] then Place(views[2]) end
   elseif event == "NAME_PLATE_UNIT_ADDED" then
@@ -1881,7 +1911,7 @@ local function OnEvent(_, event, a1)
   elseif event == "PLAYER_FOCUS_CHANGED" then
     DropOrphan("focus")
     FocusChanged()
-    DropCycle()
+    DropCycle(views[2])
     acc = TICK
     FindPlates()
   elseif event == "ENCOUNTER_START" then
