@@ -2485,6 +2485,69 @@ test("a new target leaves the focus frame as it is, a new focus the target frame
   assert(not has(ns.views[2]), "the focus frame is emptied")
 end)
 
+-- a is fought for `n` s at 1 % per second, left for `away` s (hit meanwhile or not), met again and
+-- fought for 4 s more: the seconds shown, and the seconds really left at that rate
+local function leftAndBack(a, n, away, hitMeanwhile, onAway)
+  local b = mob("other")
+  M.target, M.hp = a, a.hp
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, n do a.hp = a.hp - 0.01 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  M.target, M.hp = b, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  for i = 1, away do
+    if onAway then onAway(i) end
+    if hitMeanwhile then a.hp = a.hp - 0.01 M.hit(a) end
+    M.tick(1, 0)
+  end
+  M.target, M.hp = a, a.hp
+  M.fire("PLAYER_TARGET_CHANGED")
+  for _ = 1, 4 do a.hp = a.hp - 0.01 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  return a.hp / 0.01
+end
+local function within(ns, left, tol, msg)
+  local sec = seconds(ns)
+  assert(sec and math.abs(sec - left) <= tol * left, msg .. ": " .. tostring(sec) .. " for " .. left)
+end
+
+test("open world, two players, no nameplate: the partner went on hitting the target that was left", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 2 end })
+  local a = mob("a")
+  within(ns, leftAndBack(a, 20, 12, true), 0.15, "a duo")
+  -- three players are a group: the milder group rule
+  local ns3 = fresh({ db = { limit = 0 }, setup = function(m) m.group = 3 end })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  local left = steady(25, 0.02)
+  near(seconds(ns3), (26 - 3) * 0.5 / 0.5, 2, "three players")
+end)
+
+test("open world, alone: a nameplate that came into view while the target was away says that it was hit", function()
+  local ns = fresh({ db = { limit = 0 } })
+  local a = mob("a")
+  within(ns, leftAndBack(a, 20, 12, true, function(i) if i == 7 then M.showPlate(1, a) end end), 0.15, "alone")
+end)
+
+test("the focus's count says whether the target that was left was hit meanwhile", function()
+  for _, hit in ipairs({ true, false }) do
+    local ns = fresh({ db = { limit = 0, focus = true }, setup = function(m) m.group = 5 end })
+    local a = mob("a")
+    M.focus = a
+    M.fire("PLAYER_FOCUS_CHANGED")
+    local left = leftAndBack(a, 20, 12, hit)
+    -- (the milder group rule: 3 s of the pull are not counted)
+    local sec = seconds(ns)
+    assert(sec and sec <= 1.15 * left and sec >= 0.7 * left, (hit and "hit" or "not hit") .. ": " .. tostring(sec) .. " for " .. left)
+  end
+  -- a focus that is another enemy is no witness: in a group the target counts as hit meanwhile
+  local ns = fresh({ db = { limit = 0, focus = true }, setup = function(m) m.group = 5 end })
+  local a = mob("a")
+  M.focus = mob("else")
+  M.fire("PLAYER_FOCUS_CHANGED")
+  local left = leftAndBack(a, 20, 12, false)
+  local sec = seconds(ns)
+  assert(sec and sec > 1.15 * left, "no witness in a group: the time away stays in: " .. tostring(sec) .. " for " .. left)
+end)
+
 for _, t in ipairs(tests) do
   local c0 = os.clock() local ok, err = pcall(t.fn) if os.getenv("TIMES") then io.write(string.format("%6.2f ", os.clock() - c0)) end
   if ok then io.write("ok   ", t.name, "\n") else failed = failed + 1 io.write("FAIL ", t.name, "\n     ", tostring(err), "\n") end

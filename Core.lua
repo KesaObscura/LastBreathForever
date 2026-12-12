@@ -1564,7 +1564,7 @@ local function Work(clock, t0)
           local who = ""
           for i = 1, ncs do who = who .. (cs[i] == views[1] and "t" or cs[i] == views[2] and "f" or "p") end
           Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d paused=%.2f", j.T, j.shift, gap, hits, paused),
-            solo and "solo" or (inside and not Boss(unit)) and "dungeon" or Boss(unit) and "boss" or "group", group or 0)
+            solo and "solo" or (inside and not Boss(unit)) and "dungeon" or Boss(unit) and "boss" or "group", tostring(Plain(GetNumGroupMembers) or 0))
         end)
       end
       shift = j.shift
@@ -1608,11 +1608,35 @@ local plateTurn = 0
 local PLATES_PER_TICK = 2
 local list = {}
 local recheckAt = 0
+-- the target met again has a nameplate whose count went on while the target's own stood still:
+-- the nameplate's count is the one to use
+local function Missed()
+  if not (cur and cur.hit and cur.away) then return end
+  -- a count that heard the hits while the target was away: its nameplate's, or the focus's when
+  -- the focus is the same enemy; it must have begun before the target's last hit
+  local w = platesOf.target
+  if not (w and w.hit) and focusTrack.hit and Bool(UnitIsUnit, "target", "focus") == true then w = focusTrack end
+  local size = Plain(GetNumGroupMembers)
+  if w and w.hit and w.lastHit > cur.lastHit then
+    -- it was hit meanwhile: the witness's count is used when it knows the fight about as long as
+    -- the target's does; a younger one only says that the gap was no pause (away stays)
+    if w.hit <= cur.hit + PAUSE then
+      local guid = cur.guid
+      Clear(cur, "missed")
+      cur.guid = guid
+    end
+  elseif w and w.hit and w.hit <= cur.lastHit then
+    cur.away = nil -- no one hit it: a pause like any other
+  elseif type(size) ~= "number" or size < 2 then
+    cur.away = nil -- nothing heard it, and alone no one else hits it: a pause
+  end
+end
+
 local function Update()
   ForgetEvaded()
   -- an enemy that could not be attacked when it was taken into the target, or when its
   -- nameplate came into view, and can be now
-  if not cur and Hostile("target") then TargetChanged() end
+  if not cur and Hostile("target") then TargetChanged() Missed() end
   local now0 = GetTime()
   if now0 - recheckAt >= 1 then
     recheckAt = now0
@@ -1708,27 +1732,6 @@ local function DropCycle(view)
   forceCycle = true
   for _, v in ipairs(views) do v.longAt = nil end
   if view then HideCells(view) end
-end
--- the target met again has a nameplate whose count went on while the target's own stood still:
--- the nameplate's count is the one to use
-local function Missed()
-  if not (cur and cur.hit and cur.away) then return end
-  -- a count that heard the hits while the target was away: its nameplate's, or the focus's when
-  -- the focus is the same enemy; it must have begun before the target's last hit
-  local w = platesOf.target
-  if not (w and w.hit) and focusTrack.hit and Bool(UnitIsUnit, "target", "focus") == true then w = focusTrack end
-  if w and w.hit and w.hit <= cur.lastHit then
-    if w.lastHit > cur.lastHit then
-      -- it was hit meanwhile: that count is the one to use
-      local guid = cur.guid
-      Clear(cur, "missed")
-      cur.guid = guid
-    else
-      cur.away = nil -- no one hit it: a pause like any other
-    end
-  elseif not Grouped() then
-    cur.away = nil -- nothing heard it, and alone no one else hits it: a pause
-  end
 end
 
 ------------------------------------------------------------------------
