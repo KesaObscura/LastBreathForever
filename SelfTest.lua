@@ -173,13 +173,19 @@ do
     if done > total then done = total end
     local where = run.combat and "in combat" or "out of combat"
     local secs = math.floor(GetTime() - run.start + 0.5)
-    local errors = run.errors
+    local errors, numbers = run.errors, run.numbers
     run = nil
     if stopped then
       ns.Print("self-test stopped: %d of %d settings in %d s (%s), your settings are back.", done, total, secs, where)
     else
+      -- "No errors" only when seconds were on screen to be tested
+      local verdict = ""
+      if #errors == 0 then
+        verdict = numbers == 0 and " Nothing was tested: no seconds were on screen. Run it while you fight your target."
+          or string.format(" No errors (seconds on screen in %d of %d steps).", numbers, total)
+      end
       ns.Print("self-test done: %d of %d settings in %d s (%s), your settings are back.%s", done, total, secs,
-        where, #errors == 0 and " No errors." or "")
+        where, verdict)
     end
     for _, e in ipairs(errors) do DEFAULT_CHAT_FRAME:AddMessage(e) end
     if #errors > 0 then ns.BugLink() end
@@ -189,6 +195,10 @@ do
     if not run then return end
     local db = ns.db
     run.i = run.i + 1
+    -- in how many steps the target's seconds were really worked out
+    local asked = ns.Asked and ns.Asked() or 0
+    if run.asked and asked > run.asked then run.numbers = run.numbers + 1 end
+    run.asked = asked
     local step = run.steps[run.i]
     if not step then return Finish(false) end
     -- unlocked meanwhile: no seconds on screen, nothing more to test
@@ -220,8 +230,10 @@ do
     local db = ns.db
     -- unlocked frames show no seconds: nothing would be tested
     if not db.locked then ns.Print("self-test: lock the frames first (/lbf lock).") return end
+    -- the addon could not start: no seconds anywhere, nothing would be tested
+    if ns.Ready and not ns.Ready() then ns.Print("self-test: the addon is not running, there is nothing to test.") return end
     db.selftestBackup = Save(db)
-    run = { steps = Steps(), i = 0, errors = {}, seen = {}, start = GetTime(),
+    run = { steps = Steps(), i = 0, errors = {}, seen = {}, start = GetTime(), numbers = 0,
       combat = InCombatLockdown and InCombatLockdown() == true }
     ns.selfTestNote = Note
     -- errors outside the addon's own checks (scripts of frames) go into the list too

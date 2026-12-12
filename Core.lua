@@ -1799,6 +1799,8 @@ ns.CheckLine = CheckLine
 local ev = CreateFrame("Frame")
 local acc = 0
 local ready = false
+ns.Ready = function() return ready end
+ns.Asked = function() return stats.asked end -- how often the target's seconds were worked out
 ev:SetScript("OnUpdate", function(_, elapsed)
   if not ready then return end
   acc = acc + elapsed

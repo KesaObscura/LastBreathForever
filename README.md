@@ -30,7 +30,8 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
   follows with a delay.
 - **No number is better than a wrong one.** The seconds appear once the target has lost a few
   percent; in a group or on a boss also after about 10 s, because the first seconds of a pull say
-  too little. Meanwhile a dim icon shows that the addon is counting.
+  too little. Meanwhile a dim icon shows that the addon is counting; the same icon
+  stands in the frames of your target and your focus while more than "Show from" is left.
 - **Joined late?** A target that was already hurt gets its seconds too, a little later: once it
   has lost some more health. Only an enemy that is first hit below 20 % of its health gets none (it keeps the dim sign).
 - **Follows enemies by their nameplates**, also while they are not your target: take one into

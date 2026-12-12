@@ -1,13 +1,13 @@
 **Last Breath Forever 1.1.1**
 
-- In a group the seconds are closer: on bosses and on the enemies of a pull they no longer read too high for most of the fight.
-- A pause in the fight (crowd control, an enemy out of reach, everyone on another enemy) no longer pushes the seconds up. In the pause they stand still, and when the hits come back they go on from there.
+- In dungeons and raids the seconds are closer: on bosses and on the enemies of a pull they no longer read too high for most of the fight.
+- A pause in the fight (crowd control, an enemy out of reach, everyone on another enemy) no longer pushes the seconds up: after a few seconds without a hit they stand still, and when the hits come back they go on from there.
 - Solo: the seconds no longer jump up for a moment at each hit, and when your next hit is late they stand still instead of running down and jumping back up.
 - The frames of your target and your focus are no longer empty in a fight: a dim sign shows while more than "Show from" is left, and for an enemy first hit below 20 % of its health.
 - An enemy that can be attacked only later (it talks first) is now followed from the moment it can be, without targeting it again; with more than 20 enemies in view, new ones are picked up as soon as there is room.
-- Fixed: an enemy you looked at before the pull and came back to when others had hurt it showed seconds far too low; an enemy that reset and was fought again showed seconds far too high.
-- Fixed: making the same enemy your focus again started its count anew; a fight starting while you drag a frame left the frame on the cursor; a frame switched off could flash its number once more.
-- `/lbf log on` writes down what the addon counts in your fights, for bug reports about a number that looked wrong: `/lbf log off` stops it, `/lbf log clear` empties it. Off by default; no names. It is saved with your settings (`WTF\Account\ACCOUNTNAME\SavedVariables\LastBreathForever.lua`) when you log out or `/reload`.
+- Fixed: an enemy you looked at before the pull and came back to when others had hurt it showed seconds far too low.
+- Fixed: making the same enemy your focus again started its count anew; a fight starting while you drag a frame left the frame on the cursor; a frame switched off could flash its number once more; the focus frame went empty for a moment at every change of target.
+- `/lbf log on` writes down what the addon counts in your fights, for bug reports about a number that looked wrong: `/lbf log off` stops it, `/lbf log clear` empties it. Off by default; no names; when it gets long, the newest part is kept. It is saved with your settings (`WTF\Account\ACCOUNTNAME\SavedVariables\LastBreathForever.lua`) when you log out or `/reload`.
 
 **Last Breath Forever 1.1.0**
 

@@ -89,12 +89,13 @@ test("Core.lua keeps room below the limit of 200 local variables", function()
   local f = assert(io.open(dir .. "../Core.lua"))
   local src = f:read("*a")
   f:close()
+  -- (spare ones at the top of the file: there every later line counts, also loops near the end)
   local extra = {}
-  for i = 1, 10 do extra[i] = "local spare" .. i end
-  local ok, err = loadstring(src .. "\n" .. table.concat(extra, "\n"))
-  assert(ok, "fewer than 10 local variables left: " .. tostring(err))
-  for i = 11, 200 do extra[i] = "local spare" .. i end
-  assert(not loadstring(src .. "\n" .. table.concat(extra, "\n")), "the check itself works")
+  for i = 1, 8 do extra[i] = "local spare" .. i end
+  local ok, err = loadstring(table.concat(extra, " ") .. " " .. src)
+  assert(ok, "fewer than 8 local variables left: " .. tostring(err))
+  for i = 9, 200 do extra[i] = "local spare" .. i end
+  assert(not loadstring(table.concat(extra, " ") .. " " .. src), "the check itself works")
 end)
 
 test("the version in the TOC is the version in the code", function()
@@ -1639,11 +1640,24 @@ test("/lbf selftest: every setting in turn, no errors, the player's settings com
   for _ = 1, 110 do b.hp = math.max(0.05, b.hp - 0.003) M.hp = b.hp M.hit(b) M.tick(1, 0) end
   local done = chatHas("self-test done")
   assert(done and done:find("No errors", 1, true) and done:find("in combat", 1, true), tostring(done))
+  assert(done:find("seconds on screen in %d+ of %d+ steps"), "it says in how many steps seconds were tested: " .. done)
   local n = tonumber(done:match("(%d+) of %d+ settings"))
   assert(n and n > 60, "steps: " .. tostring(n))
   assert(ns.db.selftestBackup == nil)
   assert(sameSettings(before, settingsOf(ns.db)))
   assert(ns.lang == "deDE", "the language is back")
+end)
+
+test("/lbf selftest does not say \"No errors\" when nothing was on screen, and refuses when the addon is not running", function()
+  local ns = fresh()
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  for _ = 1, 110 do M.tick(1, 0) end
+  local done
+  for _, m in ipairs(M.chat) do if m:find("self-test done", 1, true) then done = m end end
+  assert(done and done:find("Nothing was tested", 1, true) and not done:find("No errors", 1, true), tostring(done))
+  local ns2 = fresh({ setup = function(m) m.noCurves = true end })
+  SlashCmdList.LASTBREATHFOREVER("selftest")
+  assert(ns2.db.selftestBackup == nil and M.chat[#M.chat]:find("not running", 1, true), tostring(M.chat[#M.chat]))
 end)
 
 test("/lbf selftest: an error is found and named after the setting it came from", function()
