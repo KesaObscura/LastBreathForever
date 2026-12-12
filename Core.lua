@@ -402,6 +402,7 @@ local platesOf = {}    -- ["target"] / ["focus"] = the track of that unit's name
 local plateStat = { seen = 0, hits = 0, yes = 0, no = 0, unknown = 0, shown = 0, kept = 0, reset = 0 } -- for /lbf check
 local cost = { n = 0, sum = 0, max = 0 } -- milliseconds per update, for /lbf check
 local errs = { n = 0 }                   -- errors in the update, for /lbf check
+ns.errs = errs
 local inCombat = false
 local encounter       -- the id of the running boss encounter, or nil
 
@@ -1636,7 +1637,7 @@ local function Update()
   ForgetEvaded()
   -- an enemy that could not be attacked when it was taken into the target, or when its
   -- nameplate came into view, and can be now
-  if not cur and Hostile("target") then TargetChanged() Missed() end
+  if not cur and Hostile("target") then TargetChanged() FindPlates() Missed() end
   local now0 = GetTime()
   if now0 - recheckAt >= 1 then
     recheckAt = now0

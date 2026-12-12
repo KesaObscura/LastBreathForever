@@ -5,6 +5,8 @@ local tests, failed = {}, 0
 local function test(name, fn) tests[#tests + 1] = { name = name, fn = fn } end
 
 local M
+-- every addon loaded by the test running; an error swallowed in its update fails the test
+local loaded = {}
 local function fresh(opts)
   LastBreathForeverDB = opts and opts.db or nil
   -- the one-time welcome line is tested on its own; other tests start after it
@@ -15,6 +17,7 @@ local function fresh(opts)
   M = dofile(dir .. "mock_wow.lua")
   if opts and opts.setup then opts.setup(M) end
   local ns = M.load(root)
+  loaded[#loaded + 1] = ns
   if not (opts and opts.cycle) then ns.CYCLE = 0 end -- every update a full cycle (the game: 0.4 s)
   M.fire("ADDON_LOADED", "LastBreathForever")
   M.fire("PLAYER_ENTERING_WORLD")
@@ -2549,7 +2552,14 @@ test("the focus's count says whether the target that was left was hit meanwhile"
 end)
 
 for _, t in ipairs(tests) do
-  local c0 = os.clock() local ok, err = pcall(t.fn) if os.getenv("TIMES") then io.write(string.format("%6.2f ", os.clock() - c0)) end
+  loaded = {}
+  local c0 = os.clock() local ok, err = pcall(t.fn)
+  if ok and not t.name:find("ERRORS", 1, true) then
+    for _, ns in ipairs(loaded) do
+      if ns.errs and ns.errs.n > 0 then ok, err = false, "an error in the update was swallowed: " .. tostring(ns.errs.last or ns.errs.n) end
+    end
+  end
+  if os.getenv("TIMES") then io.write(string.format("%6.2f ", os.clock() - c0)) end
   if ok then io.write("ok   ", t.name, "\n") else failed = failed + 1 io.write("FAIL ", t.name, "\n     ", tostring(err), "\n") end
 end
 io.write(string.format("\n%d tests, %d failed\n", #tests, failed))
