@@ -89,15 +89,15 @@ ns.Print = Print
 local logOn = false
 local Log, LogHit, LogSettings, LogHeader
 do
-local LOG_MAX = 30000
+local LOG_HALF = 15000 -- the newest lines are kept: a full half becomes the old one, the old one before it goes
 local hb, nhb = {}, 0 -- hits and health updates since the last line, written as one line
 function Log(code, ...)
   if not logOn then return end
   local lines = db.logLines
-  if #lines >= LOG_MAX then
-    logOn, db.log, nhb = false, nil, 0
-    Print(ns.L.msgLogFull, #lines)
-    return
+  if #lines >= LOG_HALF then
+    db.logOld, db.logLines = lines, {}
+    lines = db.logLines
+    LogHeader("turn")
   end
   if nhb > 0 then
     local n = nhb
@@ -265,6 +265,7 @@ local function InitDB()
   if type(db.checks) ~= "table" then db.checks = {} end
   db.shots = nil -- a switch of the test builds
   if type(db.logLines) ~= "table" then db.logLines = {} end
+  if db.logOld ~= nil and type(db.logOld) ~= "table" then db.logOld = nil end
   if db.log ~= true then db.log = nil end
   logOn = db.log == true
   ns.db = db
@@ -432,7 +433,7 @@ local function Clear(t, why)
   if t.hit then Log("x", t.id, why) end -- a count ends, and what ended it
   t.guid, t.hit, t.lastHit, t.hits = nil, nil, nil, 0
   t.paused, t.prevHit, t.prevPaused = 0, nil, 0
-  t.away = nil
+  t.away, t.dead = nil, nil
   for _, g in ipairs(t.gates) do g:SetAlpha(0) end
   -- only a unit known to be out of combat may count as full (when the game does not say:
   -- the narrow bands, which cost at most 1.25 % on a full one)
@@ -495,7 +496,13 @@ end
 -- counting: the unit has been hit and is alive and wanted. Ready: enough hits and time
 local function Counting(t, cfg)
   if not t or not t.hit then return false end
-  if Bool(UnitExists, t.unit) ~= true or Bool(UnitIsDeadOrGhost, t.unit) ~= false then return false end
+  if Bool(UnitExists, t.unit) ~= true then return false end
+  local dead = Bool(UnitIsDeadOrGhost, t.unit)
+  if dead == true and logOn and not t.dead then
+    t.dead = true
+    Log("d", t.id) -- it died
+  end
+  if dead ~= false then return false end
   return Wanted(t.unit, cfg)
 end
 local function Ready(t, plate)
@@ -1240,12 +1247,12 @@ local function Later(region, method, value, view, track, hit)
   p[1], p[2], p[3], p[4], p[5], p[6] = region, method, value, view, track, hit
 end
 local function Flush()
-  local bad, ids = false, logOn and "" or nil
+  local bad, ids, last = false, logOn and "" or nil, nil
   for i = 1, np do
     local p = pending[i]
     local r, v = p[1], p[4]
     if v then
-      if ids then ids = ids .. tostring(p[5].id) .. "," end
+      if ids and p[5].id ~= last then last = p[5].id ids = ids .. tostring(last) .. "," end
       -- a frame is shown only while its view still shows the count it was worked out for
       local t = p[5]
       if v.track == t and t.hit == p[6] then r:Show() end
@@ -1633,6 +1640,14 @@ local function Update()
   -- target and focus: each in its own frame
   for _, v in ipairs(views) do
     local t = nil
+    if logOn then
+      -- the log: the target or the focus died
+      local own = v == views[1] and cur or v == views[2] and focusTrack
+      if own and own.hit and not own.dead and Bool(UnitIsDeadOrGhost, v.unit) == true then
+        own.dead = true
+        Log("d", own.id)
+      end
+    end
     if db.locked and Enabled(v) and Hostile(v.unit) then t = TrackFor(v.unit) end
     if t and not Counting(t, Cfg(v)) then t = nil end
     if t then AddJob(v, t) else Attach(v, nil) HideCells(v) end
@@ -1871,7 +1886,9 @@ local function OnEvent(_, event, a1)
     hf:SetScript("OnEvent", function(_, e, u)
       if e == "UNIT_HEALTH" and (u == "target" or u == "focus") then
         healthAt[u] = GetTime()
-        if logOn then LogHit(u == "target" and "ut" or "uf", healthAt[u]) end
+        -- (logged only for a unit that is counted: not the health of friends)
+        local t = u == "target" and cur or u == "focus" and focusTrack
+        if logOn and t and t.hit then LogHit(u == "target" and "ut" or "uf", healthAt[u]) end
       end
     end)
     if not pcall(hf.RegisterUnitEvent, hf, "UNIT_HEALTH", "target", "focus") then pcall(hf.RegisterEvent, hf, "UNIT_HEALTH") end
@@ -1970,12 +1987,12 @@ SlashCmdList.LASTBREATHFOREVER = function(msg)
       Log("off")
       logOn, db.log = false, nil
     elseif msg == "log clear" then
-      db.logLines = {}
+      db.logLines, db.logOld = {}, nil
       LogHit()
       Print("%s", L.msgLogClear)
       if logOn then LogHeader("clear") end
     end
-    if msg ~= "log clear" then Print(logOn and L.msgLogOn or L.msgLogOff, #db.logLines) end
+    if msg ~= "log clear" then Print(logOn and L.msgLogOn or L.msgLogOff, #db.logLines + (db.logOld and #db.logOld or 0)) end
   elseif msg == "check" then
     Print("v%s, %d lines:", ns.VERSION_TEXT, #db.checks)
     for i = math.max(1, #db.checks - 7), #db.checks do DEFAULT_CHAT_FRAME:AddMessage(db.checks[i]) end

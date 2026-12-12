@@ -832,23 +832,35 @@ test("/lbf log: off by default; on, it writes hits, counts and rounds, no names;
   assert(#ns.db.logLines == 0 and M.chat[#M.chat]:find(ns.L.msgLogClear, 1, true), "emptied")
 end)
 
-test("/lbf log: goes on after a reload, and switches itself off when full", function()
+test("/lbf log: goes on after a reload; when full the newest lines are kept", function()
   local lines = {}
-  for i = 1, 29900 do lines[i] = "0.00 h" end
-  local ns = fresh({ db = { log = true, logLines = lines } })
+  for i = 1, 14900 do lines[i] = "0.00 h" end
+  local ns = fresh({ db = { log = true, logLines = lines, logOld = { "older" } } })
   M.fire("PLAYER_ENTERING_WORLD")
   local head = false
-  for i = 29901, #ns.db.logLines do if ns.db.logLines[i]:find(" on world ", 1, true) then head = true end end
+  for i = 14901, #ns.db.logLines do if ns.db.logLines[i]:find(" on world ", 1, true) then head = true end end
   assert(ns.db.log == true and head, "a header after the loading screen")
   M.target, M.hp = boss(), 1 M.fire("PLAYER_TARGET_CHANGED")
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
-  fight(12, 0.01)
-  assert(ns.db.log == nil, "full: off")
-  local said = false
-  for _, m in ipairs(M.chat) do if m:find(ns.L.msgLogFull:format(#ns.db.logLines), 1, true) then said = true end end
-  assert(said and #ns.db.logLines <= 30010, "said so, and it stopped growing: " .. #ns.db.logLines)
-  local ns2 = fresh({ db = { log = "yes", logLines = "x" } })
-  assert(ns2.db.log == nil and type(ns2.db.logLines) == "table", "broken values are dropped")
+  fight(40, 0.01)
+  assert(ns.db.log == true, "full: it goes on")
+  assert(#ns.db.logOld == 15000 and ns.db.logOld[1] == "0.00 h", "the full half is kept as the old one")
+  assert(#ns.db.logLines > 10 and #ns.db.logLines < 15000, "a new half: " .. #ns.db.logLines)
+  assert(ns.db.logLines[1]:find(" on turn ", 1, true), "it begins with a header: " .. ns.db.logLines[1])
+  -- the round line names each count once
+  for _, l in ipairs(ns.db.logLines) do
+    local ids = l:match(" w %d+ (.+)$")
+    if ids then assert(not ids:find("^(%d+),%1,"), "a count twice in a row: " .. l) end
+  end
+  -- its death is written, once
+  M.hp = 0 M.target.dead = true M.tick(2, 0)
+  local d = 0
+  for _, l in ipairs(ns.db.logLines) do if l:find(" d %d+$") then d = d + 1 end end
+  assert(d == 1, "one line for the death: " .. d)
+  SlashCmdList.LASTBREATHFOREVER("log clear")
+  assert(#ns.db.logLines <= 3 and ns.db.logOld == nil, "clear empties both halves")
+  local ns2 = fresh({ db = { log = "yes", logLines = "x", logOld = 5 } })
+  assert(ns2.db.log == nil and type(ns2.db.logLines) == "table" and ns2.db.logOld == nil, "broken values are dropped")
 end)
 
 test("/lbf check: one line per fight, no names, no secrets", function()
