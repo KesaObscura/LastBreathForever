@@ -1370,6 +1370,9 @@ test("target and focus on one enemy whose nameplate went away: a new target leav
   M.tick(0.4, 0)
   assert(ns.views[2].track == track, "the focus keeps the count")
   near(focusSeconds(ns), before - 0.4, 1, "the focus's seconds go on")
+  local hits = track.hits
+  for _ = 1, 3 do a.hp = a.hp - 0.03 M.hit(a) M.tick(1, 0) end
+  assert(ns.views[2].track == track and track.hits == hits + 3, "the focus's hits go on in the kept count")
 end)
 
 test("the target's nameplate goes away and comes back: its count goes on, no jump", function()
@@ -2272,18 +2275,28 @@ test("solo: a hit counts once its damage shows in the health, the seconds do not
   assert(before and at and at <= before, "no jump up at the hit: " .. tostring(before) .. " -> " .. tostring(at))
 end)
 
--- a steady fight in frames of 1/60 s with the real update cycle: a hit every 2 s, 4 % each;
--- the seconds on screen in every frame from the 6th hit on, by hit
-local function framesOf(lag, healthEvent, group)
-  local ns = fresh({ db = { limit = 0 }, cycle = true, setup = function(m)
+-- a fight in frames of 1/60 s with the real update cycle: a hit every 2 s (uneven: 1.5 s and
+-- 2.5 s by turns), 4 % each; the seconds on screen in every frame from the 6th hit on, by hit.
+-- focus: the enemy is the focus, the target another enemy nobody hits
+local function framesOf(lag, healthEvent, group, uneven, focus)
+  local ns = fresh({ db = { limit = 0, focus = focus or nil }, cycle = true, setup = function(m)
     m.lag, m.noHealthEvent, m.group, m.step = lag, not healthEvent, group or 0, 1 / 60
   end })
+  local e = M.target
+  if focus then
+    e = mob("f")
+    M.focus = e M.fire("PLAYER_FOCUS_CHANGED")
+  end
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
   local byHit = {}
   for i = 1, 12 do
-    M.hp = M.hp - 0.04 M.hit()
+    if e == M.target then M.hp = M.hp - 0.04 else e.hp = e.hp - 0.04 end
+    M.hit(e)
     local list = {}
-    for f = 1, 120 do M.tick(1 / 60, 0) list[f] = seconds(ns) end
+    for f = 1, uneven and (i % 2 == 0 and 150 or 90) or 120 do
+      M.tick(1 / 60, 0)
+      list[f] = focus and focusSeconds(ns) or seconds(ns)
+    end
     if i >= 6 then byHit[#byHit + 1] = list end
   end
   return byHit
@@ -2292,7 +2305,7 @@ end
 local function steps(byHit)
   local up, down, prev = 0, 0, nil
   for _, list in ipairs(byHit) do
-    for f = 1, 120 do
+    for f = 1, #list do
       local s = list[f]
       assert(s, "a number in every frame")
       if prev then up, down = math.max(up, s - prev), math.max(down, prev - s) end
@@ -2308,6 +2321,9 @@ test("solo: the health and the game's word on it in the frame of the hit or up t
     assert(up == 0, "health after " .. lag .. " s: no step up, got +" .. up)
     assert(down <= 1, "health after " .. lag .. " s: no dip, got -" .. down)
   end
+  -- the focus, another enemy than the target: the game's word on the focus's health counts
+  local up, down = steps(framesOf(0.3, true, 0, false, true))
+  assert(up == 0 and down <= 1, "the focus: +" .. up .. " / -" .. down)
 end)
 
 test("solo: without the game's word on the health, a hit counts 0.4 s after it at the latest (shown with the next update)", function()
@@ -2316,7 +2332,7 @@ test("solo: without the game's word on the health, a hit counts 0.4 s after it a
   for _, lag in ipairs({ 0, 0.3 }) do
     local with, without = framesOf(lag, true), framesOf(lag, false)
     for h = 1, #with do
-      for f = 60, 120 do          -- from 1 s after the hit on, as with the word
+      for f = 50, 120 do          -- from 0.83 s after the hit on, as with the word
         assert(without[h][f] == with[h][f], string.format("health after %s s, hit %d, %.2f s after it: %s, with the word %s",
           lag, h + 5, f / 60, tostring(without[h][f]), tostring(with[h][f])))
       end
@@ -2340,9 +2356,9 @@ end)
 
 test("in a group the game's word on the health changes nothing", function()
   for _, lag in ipairs({ 0.1, 0.3 }) do
-    local with, without = framesOf(lag, true, 5), framesOf(lag, false, 5)
+    local with, without = framesOf(lag, true, 5, true), framesOf(lag, false, 5, true)
     for h = 1, #with do
-      for f = 1, 120 do
+      for f = 1, #with[h] do
         assert(with[h][f] == without[h][f], "a party, health after " .. lag .. " s, hit " .. (h + 5) .. ", frame " .. f)
       end
     end
