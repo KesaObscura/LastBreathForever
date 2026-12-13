@@ -27,7 +27,7 @@ def background(h, glow_box):
 def shot(name, box, scale, blur=()):
     path = BASE + "images/%s." % name
     im = Image.open(path + "png" if os.path.exists(path + "png") else path + "jpg").convert("RGB")
-    for b in blur: # names of real characters
+    for b in blur:
         im.paste(im.crop(b).filter(ImageFilter.GaussianBlur(7)), b[:2])
     im = im.crop(box)
     return im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
@@ -72,29 +72,27 @@ def social(im):
     framed(bg, im, (W - im.width) // 2, 300)
     bg.save(BASE + "out/social-preview.png", optimize=True)
 
-# 19 Nov, Razorfen Kraul (priest 34). Crops keep the enemies, the frames and the seconds; party
-# names below the crops are cut off, the top of the one left at the bottom edge is blurred
+# Crops keep the enemies, the frames and the seconds; every blur box covers a name or a game text.
+
+# nameplates of a pull
 pull = shot("172220", (800, 175, 1300, 330), 2.4, [(930, 306, 973, 320)])
 make("01_nameplates.png", "Which mob dies first?", None, pull, feature=True)
-# 18 Nov, the Violet Hold: five enemies of one pull with their seconds (nameplates then with the
-# icon); an error text of the game above the target is blurred
+# five enemies of one pull with their seconds
 pack = shot("200744", (650, 146, 1300, 392), 1.85, [(1205, 318, 1290, 336), (650, 146, 993, 166), (993, 146, 1045, 159)])
 make("02_boss_and_adds.png", "Switch targets, keep the seconds",
      "Every enemy of the pull is counted, also while it is not your target.", pack)
 tgt = shot("171701", (1050, 200, 1290, 330), 2.6, [(1205, 315, 1290, 335)])
 make("03_time_to_die.png", "Know when your target dies",
      "About how many seconds it has left, right next to its frame.", tgt)
-# 30 Nov, Gnomeregan (0.2.6): a boss at 2 % in red on the target frame, its nameplate and the
-# focus frame; players' names (target of target, totems) blurred
+# a boss in red on the target frame, its nameplate and the focus frame
 both = shot("171037", (905, 205, 1560, 345), 1.75, [(1205, 317, 1290, 338), (1462, 343, 1540, 362), (900, 306, 1045, 330), (870, 255, 960, 278)])
 make("04_last_seconds_focus.png", "Save the cooldown for the end",
      "The last seconds turn red. A second frame for your focus: healers keep the boss there.", both)
-# 20 Nov, 0.2.2: the settings window with the new time labels (focus and nameplates with their own rows)
-opts = shot("162751", (386, 116, 1504, 778), 0.78)  # 11 Dec, 1.1.0: yellow and execute per column, Show: solo / party / raid
+# the settings window
+opts = shot("162751", (386, 116, 1504, 778), 0.78)
 make("05_settings.png", "Target, focus, nameplates: your way", None, opts)
-# 1 Dec, Scarlet Monastery (0.2.7): the three colours, three shots of the target frame side by side
+# the three colours: three shots of the target frame side by side
 from PIL import Image as _I
-# a name behind the lower right of the target frame in the third shot is blurred
 _parts = [shot(n, (1058, 213, 1270, 306), 1.55, [(1140, 295, 1202, 305), (1256, 293, 1268, 305)] if n == "181927" else ())
           for n in ("181332", "181224", "181927")]
 _im = _I.new("RGB", (sum(p.width for p in _parts) + 52, max(p.height for p in _parts) + 44), (16, 19, 28))
@@ -107,8 +105,7 @@ for _p, _t, _c in zip(_parts, ("30 s left: white", "12 s: yellow", "3 s: red and
     _x += _p.width + 26
 make("06_white_yellow_red.png", "White, yellow, red",
      "The seconds turn yellow before the end and red, bigger, in the last seconds.", _im)
-# 1 Dec: a boss as target and focus and its nameplate, one number; a pet owner's and two
-# target-of-target names blurred
+# a boss as target and focus and its nameplate, one number
 one = shot("181638", (722, 160, 1560, 385), 1.42, [(700, 204, 780, 224), (1205, 308, 1285, 330), (1460, 334, 1540, 356)])
 make("07_one_enemy_one_number.png", "One boss, one number",
      "Target frame, focus frame and its nameplate show the same seconds.", one)
