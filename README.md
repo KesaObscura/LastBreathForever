@@ -30,9 +30,10 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
   follows with a delay.
 - **No number is better than a wrong one.** The seconds appear once the target has lost a few
   percent; in a group or on a boss also after about 10 s, because the first seconds of a pull say
-  too little. Meanwhile a dim icon shows that the addon is counting.
+  too little. Meanwhile a dim icon shows that the addon is counting; the same icon
+  stands in the frames of your target and your focus while more than "Show from" is left.
 - **Joined late?** A target that was already hurt gets its seconds too, a little later: once it
-  has lost some more health. Only an enemy that is first hit below 20 % of its health gets none.
+  has lost some more health. Only an enemy that is first hit below 20 % of its health gets none (it keeps the dim sign).
 - **Follows enemies by their nameplates**, also while they are not your target: take one into
   your target and its seconds are there at once. Bosses and adds alike, also in dungeons.
 - **Time to die on nameplates**: small seconds at every enemy that is being hit, also the
@@ -66,6 +67,7 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
 | `/lbf reset` | Puts them back in the middle of the screen |
 | `/lbf check` | Shows what the game answered in the last fights (for bug reports) |
 | `/lbf selftest` | Tries every setting for about 75 seconds and lists any error (`/lbf selftest stop` ends it) |
+| `/lbf log on` / `off` / `clear` | Writes down what the addon counts in your fights, for bug reports (off by default; no names: your class, level, game language, group size, the bosses you fight and the times of your fights) |
 | `/lbf help` | Lists the commands |
 
 ## FAQ

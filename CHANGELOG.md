@@ -1,3 +1,14 @@
+**Last Breath Forever 1.1.1**
+
+- In dungeons and raids the seconds are closer: on bosses and on the enemies of a pull they no longer read too high for most of the fight.
+- A pause in the fight (crowd control, an enemy out of reach, everyone on another enemy) no longer pushes the seconds up: after a few seconds without a hit they stand still, and when the hits come back they go on from there.
+- Solo: the seconds no longer jump up for a moment at each hit, and when your next hit is late they stand still instead of running down and jumping back up.
+- The frames of your target and your focus are no longer empty in a fight: a dim sign shows while more than "Show from" is left, and for an enemy first hit below 20 % of its health.
+- An enemy that can be attacked only later (it talks first) is now followed from the moment it can be, without targeting it again; with more than 20 enemies in view, new ones are picked up as soon as there is room.
+- Fixed: an enemy you looked at before the pull and came back to when others had hurt it showed seconds far too low.
+- Fixed: making the same enemy your focus again started its count anew; a fight starting while you drag a frame left the frame on the cursor; a frame switched off could flash its number once more; the focus frame went empty for a moment at every change of target.
+- `/lbf log on` writes down what the addon counts in your fights, for bug reports about a number that looked wrong: `/lbf log off` stops it, `/lbf log clear` empties it. Off by default; no names: besides the counts and your settings it holds your class, level, game language, group size, the bosses you fight and the times of your fights; when it gets long, the newest part is kept. It is saved with your settings (`WTF\Account\ACCOUNTNAME\SavedVariables\LastBreathForever.lua`) when you log out or `/reload`.
+
 **Last Breath Forever 1.1.0**
 
 - Time to execute: a small line under the seconds of your target and your focus, "to 20%: ~12 s", says how long until the enemy is down to 20 % of its health, for Execute and Hammer of Wrath. On for warriors and paladins; every class can choose off or a share from 10 to 35 % in the settings ("Time to execute"). It shows together with the seconds and goes once the enemy is below the share.

@@ -11,8 +11,8 @@ Last Breath Forever is a time to die addon for WoW Forever: a small frame next t
 ## Time to die, kill time: what it shows
 
 - **About how many seconds your target has left**, worked out from how fast it has been losing health in this fight. Always "about", never exact: when the damage changes a lot (a burn phase, the group arriving late), the number follows with a delay. In the last part of a fight it is close.
-- **No number is better than a wrong one.** The seconds appear once the target has lost a few percent; in a group or on a boss also after about 10 s, because the first seconds of a pull say too little. Meanwhile a **dim icon** shows that the addon is counting.
-- **Joined late?** A boss you take into your target at 50 %, the next mob of a pull: it gets its seconds too, a little later, once it has lost some more health. Only an enemy that is first hit below 20 % of its health gets none.
+- **No number is better than a wrong one.** The seconds appear once the target has lost a few percent; in a group or on a boss also after about 10 s, because the first seconds of a pull say too little. Meanwhile a **dim icon** shows that the addon is counting; the same icon stands in the frames of your target and your focus while more than "Show from" is left.
+- **Joined late?** A boss you take into your target at 50 %, the next mob of a pull: it gets its seconds too, a little later, once it has lost some more health. Only an enemy that is first hit below 20 % of its health gets none (it keeps the dim sign).
 - **Time to die on nameplates:** small seconds above every enemy that is being hit, also above your target and your focus: see which mob of a pull goes down first and where to put the next cast. The same enemy shows the same number everywhere. Only for the last 30 s by default (up to 1:30), over the left end of the nameplate by default, or right of it, above it or left of it, moved to fit your nameplate addon.
 - **Boss and adds at the same time:** every enemy with a nameplate is counted from its first hit, also while it is not your target. Switch from an add to the boss and back, and the seconds are there at once. Needs the enemy nameplates switched on.
 
@@ -59,6 +59,7 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 | `/lbf reset` | put the frames back in the middle of the screen |
 | `/lbf check` | what the game answered in the last fights, for bug reports |
 | `/lbf selftest` | tries every setting for about 75 seconds and lists any error with the setting it came from; your settings come back (`/lbf selftest stop` ends it) |
+| `/lbf log on` / `off` / `clear` | writes down what the addon counts in your fights, for a bug report about a number that looked wrong; off by default; no names; besides the counts and your settings it holds your class, level, game language, group size, the bosses you fight and the times of your fights; saved with your settings at logout or `/reload` |
 | `/lbf help` | list the commands |
 
 ## FAQ

@@ -53,7 +53,16 @@ local function mob(unit)
 end
 M.mob = mob
 -- the target's health is M.hp (the tests move it); other mobs carry their own
-local function hpOf(m) if m == M.target then return M.hp end return m.hp or 1 end
+-- As in the game, the health a hit took shows M.lag seconds after the hit's event (measured in
+-- the client: the event comes first); until then the health read is the one from before the hit
+M.lag = 0.2
+local function hpNow(m) if m == M.target then return M.hp end return m.hp or 1 end
+local function hpOf(m)
+  if m.lagUntil and M.now < m.lagUntil - 1e-9 then return m.lagHp end
+  local v = hpNow(m)
+  m.seenHp = v
+  return v
+end
 
 local function Curve(step)
   local c = { pts = {}, step = step }
@@ -61,6 +70,8 @@ local function Curve(step)
   function c:ClearPoints() self.pts = {} end
   function c:AddPoint(x, y)
     if SECRET[x] ~= nil or SECRET[y] ~= nil then error("AddPoint: secret") end
+    local last = self.pts[#self.pts]
+    if last and x <= last[1] then error("AddPoint: " .. tostring(x) .. " after " .. tostring(last[1]), 2) end
     table.insert(self.pts, { x, y })
   end
   function c:Eval(x)
@@ -96,6 +107,7 @@ end
 function UnitExists(u) return mob(u) ~= nil end
 function UnitCanAttack(_, u) local m = mob(u) return m ~= nil and m.hostile ~= false end
 function UnitIsDeadOrGhost(u) local m = mob(u) return m ~= nil and m.dead == true end
+function UnitName(u) local m = mob(u) return m and (m.name or "Grimtotem Namebearer") or nil end
 function UnitGUID(u)
   local m = mob(u)
   if not m then return nil end
@@ -112,6 +124,8 @@ function UnitAffectingCombat(u)
 end
 M.group = 0
 function GetNumGroupMembers() return M.group end
+M.instance = nil -- "party" / "raid" inside a dungeon or raid
+function IsInInstance() return M.instance ~= nil, M.instance or "none" end
 function UnitClassification(u) local m = mob(u) return m and m.class or "normal" end
 function UnitLevel(u) local m = mob(u) return m and m.level or 1 end
 M.playerClass = "PRIEST"
@@ -241,6 +255,14 @@ function M.tick(seconds, hpPerSecond)
   for _ = 1, steps do
     M.now = M.now + 0.2
     M.hp = math.max(0, M.hp - (hpPerSecond or 0) * 0.2)
+    -- the health a hit took is there now: the game says so
+    for _, u in ipairs({ "target", "focus" }) do
+      local m = mob(u)
+      if m and m.lagUntil and M.now >= m.lagUntil - 1e-9 then
+        m.lagUntil = nil
+        M.fire("UNIT_HEALTH", u)
+      end
+    end
     M.ev.scripts.OnUpdate(M.ev, 0.2)
     M.runTimers()
   end
@@ -248,7 +270,11 @@ end
 -- a hit on a mob (the target when none is given): the game tells every unit name it has
 function M.hit(m)
   m = m or M.target
-  if m then m.wasHit = true end
+  if m then
+    if m.wasHit and M.lag > 0 and m.seenHp then m.lagHp, m.lagUntil = m.seenHp, M.now + M.lag end
+    m.seenHp = hpNow(m)
+    m.wasHit = true
+  end
   local units = { "target", "focus" }
   for i = 1, 4 do units[#units + 1] = "boss" .. i end
   for i = 1, 20 do units[#units + 1] = "nameplate" .. i end
