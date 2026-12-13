@@ -2275,9 +2275,11 @@ test("solo: a hit counts once its damage shows in the health, the seconds do not
   assert(before and at and at <= before, "no jump up at the hit: " .. tostring(before) .. " -> " .. tostring(at))
 end)
 
--- a fight in frames of 1/60 s with the real update cycle: a hit every 2 s (uneven: 1.5 s and
--- 2.5 s by turns), 4 % each; the seconds on screen in every frame from the 6th hit on, by hit.
+-- a fight in frames of 1/60 s with the real update cycle: a hit every 2 s (uneven: gaps from
+-- 0.5 s to 3.3 s in no order), 4 % each; the seconds on screen in every frame from the 6th hit
+-- on (uneven: the 3rd), by hit.
 -- focus: the enemy is the focus, the target another enemy nobody hits
+local UNEVEN = { 1.0, 3.0, 0.5, 2.5, 1.5, 1.0, 3.3, 0.7, 2.0, 1.2, 2.7, 0.8 }
 local function framesOf(lag, healthEvent, group, uneven, focus)
   local ns = fresh({ db = { limit = 0, focus = focus or nil }, cycle = true, setup = function(m)
     m.lag, m.noHealthEvent, m.group, m.step = lag, not healthEvent, group or 0, 1 / 60
@@ -2293,11 +2295,11 @@ local function framesOf(lag, healthEvent, group, uneven, focus)
     if e == M.target then M.hp = M.hp - 0.04 else e.hp = e.hp - 0.04 end
     M.hit(e)
     local list = {}
-    for f = 1, uneven and (i % 2 == 0 and 150 or 90) or 120 do
+    for f = 1, uneven and math.floor(UNEVEN[i] * 60 + 0.5) or 120 do
       M.tick(1 / 60, 0)
       list[f] = focus and focusSeconds(ns) or seconds(ns)
     end
-    if i >= 6 then byHit[#byHit + 1] = list end
+    if i >= (uneven and 3 or 6) then byHit[#byHit + 1] = list end
   end
   return byHit
 end
@@ -2359,7 +2361,7 @@ test("in a group the game's word on the health changes nothing", function()
     local with, without = framesOf(lag, true, 5, true), framesOf(lag, false, 5, true)
     for h = 1, #with do
       for f = 1, #with[h] do
-        assert(with[h][f] == without[h][f], "a party, health after " .. lag .. " s, hit " .. (h + 5) .. ", frame " .. f)
+        assert(with[h][f] == without[h][f], "a party, health after " .. lag .. " s, hit " .. (h + 2) .. ", frame " .. f)
       end
     end
   end
