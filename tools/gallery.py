@@ -73,8 +73,8 @@ def social(im):
     bg.save(BASE + "out/social-preview.png", optimize=True)
 
 # 19 Nov, Razorfen Kraul (priest 34). Crops keep the enemies, the frames and the seconds; party
-# names below the crops are cut off, the target-of-target frame is blurred
-pull = shot("172220", (800, 175, 1300, 330), 2.4)
+# names below the crops are cut off, the top of the one left at the bottom edge is blurred
+pull = shot("172220", (800, 175, 1300, 330), 2.4, [(930, 306, 973, 320)])
 make("01_nameplates.png", "Which mob dies first?", None, pull, feature=True)
 # 18 Nov, the Violet Hold: five enemies of one pull with their seconds (nameplates then with the
 # icon); an error text of the game above the target is blurred
@@ -94,7 +94,9 @@ opts = shot("162751", (386, 116, 1504, 778), 0.78)  # 11 Dec, 1.1.0: yellow and 
 make("05_settings.png", "Target, focus, nameplates: your way", None, opts)
 # 1 Dec, Scarlet Monastery (0.2.7): the three colours, three shots of the target frame side by side
 from PIL import Image as _I
-_parts = [shot(n, (1058, 213, 1270, 306), 1.55) for n in ("181332", "181224", "181927")]
+# a name behind the lower right of the target frame in the third shot is blurred
+_parts = [shot(n, (1058, 213, 1270, 306), 1.55, [(1140, 295, 1202, 305), (1256, 293, 1268, 305)] if n == "181927" else ())
+          for n in ("181332", "181224", "181927")]
 _im = _I.new("RGB", (sum(p.width for p in _parts) + 52, max(p.height for p in _parts) + 44), (16, 19, 28))
 _x, _f = 0, ImageFont.truetype(SUBF, 24)
 for _p, _t, _c in zip(_parts, ("30 s left: white", "12 s: yellow", "3 s: red and bigger"),
@@ -110,4 +112,4 @@ make("06_white_yellow_red.png", "White, yellow, red",
 one = shot("181638", (722, 160, 1560, 385), 1.42, [(700, 204, 780, 224), (1205, 308, 1285, 330), (1460, 334, 1540, 356)])
 make("07_one_enemy_one_number.png", "One boss, one number",
      "Target frame, focus frame and its nameplate show the same seconds.", one)
-social(shot("172220", (760, 172, 1300, 335), 1.2))
+social(shot("172220", (760, 172, 1300, 335), 1.2, [(930, 306, 973, 320)]))
