@@ -7,7 +7,7 @@
 - An enemy that can be attacked only later (it talks first) is now followed from the moment it can be, without targeting it again; with more than 20 enemies in view, new ones are picked up as soon as there is room.
 - Fixed: an enemy you looked at before the pull and came back to when others had hurt it showed seconds far too low.
 - Fixed: making the same enemy your focus again started its count anew; a fight starting while you drag a frame left the frame on the cursor; a frame switched off could flash its number once more; the focus frame went empty for a moment at every change of target.
-- `/lbf log on` writes down what the addon counts in your fights, for bug reports about a number that looked wrong: `/lbf log off` stops it, `/lbf log clear` empties it. Off by default; no names: it holds your class, level, game language and the times of your fights; when it gets long, the newest part is kept. It is saved with your settings (`WTF\Account\ACCOUNTNAME\SavedVariables\LastBreathForever.lua`) when you log out or `/reload`.
+- `/lbf log on` writes down what the addon counts in your fights, for bug reports about a number that looked wrong: `/lbf log off` stops it, `/lbf log clear` empties it. Off by default; no names: besides the counts and your settings it holds your class, level, game language, group size, the bosses you fight and the times of your fights; when it gets long, the newest part is kept. It is saved with your settings (`WTF\Account\ACCOUNTNAME\SavedVariables\LastBreathForever.lua`) when you log out or `/reload`.
 
 **Last Breath Forever 1.1.0**
 

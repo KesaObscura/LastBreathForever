@@ -59,7 +59,7 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 | `/lbf reset` | put the frames back in the middle of the screen |
 | `/lbf check` | what the game answered in the last fights, for bug reports |
 | `/lbf selftest` | tries every setting for about 75 seconds and lists any error with the setting it came from; your settings come back (`/lbf selftest stop` ends it) |
-| `/lbf log on` / `off` / `clear` | writes down what the addon counts in your fights, for a bug report about a number that looked wrong; off by default; no names, only your class, level, game language and the times of your fights; saved with your settings at logout or `/reload` |
+| `/lbf log on` / `off` / `clear` | writes down what the addon counts in your fights, for a bug report about a number that looked wrong; off by default; no names; besides the counts and your settings it holds your class, level, game language, group size, the bosses you fight and the times of your fights; saved with your settings at logout or `/reload` |
 | `/lbf help` | list the commands |
 
 ## FAQ

@@ -67,7 +67,7 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
 | `/lbf reset` | Puts them back in the middle of the screen |
 | `/lbf check` | Shows what the game answered in the last fights (for bug reports) |
 | `/lbf selftest` | Tries every setting for about 75 seconds and lists any error (`/lbf selftest stop` ends it) |
-| `/lbf log on` / `off` / `clear` | Writes down what the addon counts in your fights, for bug reports (off by default; no names: your class, level, game language and the times of your fights) |
+| `/lbf log on` / `off` / `clear` | Writes down what the addon counts in your fights, for bug reports (off by default; no names: your class, level, game language, group size, the bosses you fight and the times of your fights) |
 | `/lbf help` | Lists the commands |
 
 ## FAQ
