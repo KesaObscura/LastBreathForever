@@ -72,7 +72,8 @@ def social(im):
     framed(bg, im, (W - im.width) // 2, 300)
     bg.save(BASE + "out/social-preview.png", optimize=True)
 
-# Crops keep the enemies, the frames and the seconds; every blur box covers a name or a game text
+# Crops keep the enemies, the frames and the seconds; every blur box covers a name or a game text.
+
 # nameplates of a pull
 pull = shot("172220", (800, 175, 1300, 330), 2.4, [(930, 306, 973, 320)])
 make("01_nameplates.png", "Which mob dies first?", None, pull, feature=True)
