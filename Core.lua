@@ -148,7 +148,7 @@ function LogHeader(why)
   pcall(function()
     Log("on", why, "v=" .. tostring(ns.VERSION), "build=" .. (ns.BUILD or "-"), "class=" .. try(UnitClass, "player"),
       "level=" .. try(UnitLevel, "player"), "game=" .. try(GetLocale), "lang=" .. tostring(db.language),
-      "wall=" .. try(date, "%H:%M:%S"), "epoch=" .. try(time), "group=" .. try(GetNumGroupMembers))
+      "wall=" .. try(date, "%H:%M:%S"), "group=" .. try(GetNumGroupMembers))
     logSet = nil
     LogSettings()
   end)
