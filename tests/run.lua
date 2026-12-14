@@ -1661,19 +1661,29 @@ test("a count that ends while its seconds are still being worked out: no warning
   UnitHealthPercent, debugprofilestop = real, nil
 end)
 
+-- not settings: what the addon writes down while it runs
+local RUNTIME = { selftestBackup = true, checks = true, log = true, logLines = true, logOld = true }
 local function settingsOf(db)
-  -- every plain value of the settings and of the focus's and the nameplates' own look
+  -- every value of the settings, tables too (the frames' places, the focus's and the nameplates'
+  -- own look), as "key.key = value"
   local t = {}
-  for k, v in pairs(db) do
-    if type(v) ~= "table" and k ~= "selftestBackup" then t[k] = tostring(v) end
+  local function walk(x, path)
+    for k, v in pairs(x) do
+      local name = path .. tostring(k)
+      if type(v) == "table" then walk(v, name .. ".") else t[name] = tostring(v) end
+    end
   end
-  for _, g in ipairs({ "f", "p" }) do
-    for k, v in pairs(db[g]) do t[g .. "." .. k] = tostring(v) end
+  for k, v in pairs(db) do
+    if not RUNTIME[k] then
+      if type(v) == "table" then walk(v, k .. ".") else t[k] = tostring(v) end
+    end
   end
   return t
 end
+-- the same settings both ways: nothing changed, nothing lost, nothing added
 local function sameSettings(a, b)
   for k, v in pairs(a) do if b[k] ~= v then return false, k .. ": " .. v .. " -> " .. tostring(b[k]) end end
+  for k, v in pairs(b) do if a[k] == nil then return false, k .. ": added, " .. v end end
   return true
 end
 local function chatHas(text)
@@ -1803,6 +1813,60 @@ test("/lbf selftest covers every setting: a new setting needs its steps (or a re
     for _, k in ipairs(ns.LOOK) do
       -- the nameplates have no execute line
       assert(changed[g .. k] or g .. k == "p.execute", "no step changes " .. g .. k)
+    end
+  end
+end)
+
+test("/lbf selftest walks every setting fully: both sides of a switch, every choice of a list, both ends of a range", function()
+  local ns = fresh()
+  local langs = { "auto" }
+  for _, l in ipairs(ns.LANGUAGES) do langs[#langs + 1] = l.code end
+  -- what kind each setting is; a new setting must be named here
+  local KIND = {
+    scale = { range = { 0.5, 3 } }, limit = { list = ns.LIMITS }, urgent = { list = ns.URGENTS },
+    warn = { list = ns.WARNS }, execute = { list = ns.EXECUTES }, plateAt = { list = ns.PLATE_AT },
+    plateY = { range = { -ns.PLATE_Y, ns.PLATE_Y } }, plateX = { range = { -ns.PLATE_X, ns.PLATE_X } },
+    language = { list = langs },
+  }
+  for _, k in ipairs({ "icon", "tilde", "units", "target", "showSolo", "showParty", "showRaid", "elite", "focus",
+                       "focusSame", "plates", "allPlates", "plateSame" }) do KIND[k] = { list = { true, false } } end
+  for k in pairs(ns.DEFAULTS) do
+    assert(KIND[k] or ns.SELFTEST_SKIP[k], "setting '" .. k .. "': say in this test whether it is a switch, a list or a range")
+  end
+  local function copy(x)
+    if type(x) ~= "table" then return x end
+    local c = {}
+    for k, v in pairs(x) do c[k] = copy(v) end
+    return c
+  end
+  -- every value a step leaves each setting at (the start values count too)
+  local base, seen = copy(ns.db), {}
+  local function note(name, v)
+    seen[name] = seen[name] or {}
+    seen[name][type(v) .. ":" .. tostring(v)] = true
+  end
+  for _, st in ipairs(ns.SelfTestSteps()) do
+    local d = copy(base)
+    st.fn(d)
+    for k, v in pairs(d) do if type(v) ~= "table" then note(k, v) end end
+    for _, g in ipairs({ "f", "p" }) do for k, v in pairs(d[g]) do note(g .. "." .. k, v) end end
+  end
+  local function check(name, kind)
+    local s = seen[name] or {}
+    local want = kind.list or kind.range
+    for _, v in ipairs(want) do
+      assert(s[type(v) .. ":" .. tostring(v)], "no step sets " .. name .. " to " .. tostring(v))
+    end
+  end
+  for k, kind in pairs(KIND) do
+    if not ns.SELFTEST_SKIP[k] then check(k, kind) end
+  end
+  for _, g in ipairs({ "f", "p" }) do
+    for _, k in ipairs(ns.LOOK) do
+      if not (g == "p" and k == "execute") then
+        local kind = (g == "p" and k == "limit") and { list = ns.PLATE_LIMITS } or KIND[k]
+        check(g .. "." .. k, kind)
+      end
     end
   end
 end)
