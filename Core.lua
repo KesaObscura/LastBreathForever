@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "1.1.1"
+ns.VERSION = "1.1.2"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -17,7 +17,8 @@ local EARLY = 3            -- a boss fight: seconds of the pull not counted (the
 local EARLY_SHARE = 0.6    -- ... but at least this share of the time counts; trash in a dungeon or raid: always this share
 local STALE = 30           -- a target met again after this long without a hit is counted anew
 local PAUSE = 4            -- no hit for this long (and four times the usual gap): the time stands still
-local HEALTH_LAG = 0.4     -- solo: the health follows a hit; the hit counts once it did, at the latest after this
+local HOLD, HOLD_MOST = 0.4, 0.8 -- solo: after a hit the number shown stays this long (the health the game
+                                 -- shows follows the hit), but is worked out again at least this often
 local FULL = 0.90          -- a target taken out of combat counts as full from here up
 local STEP = 0.025         -- other targets: bands of this width, each with its own estimate
 local LOWEST = 0.20        -- a target first hit below this share gets no estimate
@@ -409,7 +410,7 @@ local encounter       -- the id of the running boss encounter, or nil
 local trackIds = 0
 local function NewTrack(unit)
   trackIds = trackIds + 1
-  local t = { id = trackIds, unit = unit, gates = {}, hits = 0, used = 0, maxHits = 0, asked = 0, failed = 0, paused = 0, prevPaused = 0, bands = FIGHTING }
+  local t = { id = trackIds, unit = unit, gates = {}, hits = 0, used = 0, maxHits = 0, asked = 0, failed = 0, paused = 0, bands = FIGHTING }
   for k = 1, #BANDS do
     local g = CreateFrame("Frame", nil, root)
     g:SetAlpha(0)
@@ -427,13 +428,11 @@ local function Fighting(unit)
   return r
 end
 
-local healthAt = {} -- [unit]: when the game last said its health changed
-
 -- a new count for the unit now in this track
 local function Clear(t, why)
   if t.hit then Log("x", t.id, why) end -- a count ends, and what ended it
   t.guid, t.hit, t.lastHit, t.hits = nil, nil, nil, 0
-  t.paused, t.prevHit, t.prevPaused = 0, nil, 0
+  t.paused, t.workedAt = 0, nil
   t.away, t.dead = nil, nil
   for _, g in ipairs(t.gates) do g:SetAlpha(0) end
   -- only a unit known to be out of combat may count as full (when the game does not say:
@@ -445,7 +444,6 @@ local function Hit(t)
   if not t then return end
   local now = GetTime()
   if t.hit then
-    t.prevHit, t.prevPaused = t.lastHit, t.paused
     if t.away then
       -- the target was away and is back: what hit it meanwhile was not seen, so the gap is no pause
       t.away = nil
@@ -892,6 +890,7 @@ end
 
 local function HideCells(v)
   for _, c in ipairs(v.cells) do c.frame:Hide() end
+  v.shows = nil -- the count whose seconds it shows
 end
 
 -- puts the view's seconds inside the frames of a track (or nowhere)
@@ -1257,7 +1256,7 @@ local function Flush()
       if ids and p[5].id ~= last then last = p[5].id ids = ids .. tostring(last) .. "," end
       -- a frame is shown only while its view still shows the count it was worked out for
       local t = p[5]
-      if v.track == t and t.hit == p[6] then r:Show() end
+      if v.track == t and t.hit == p[6] then r:Show() v.shows = t.hit end
     elseif not pcall(r[p[2]], r, p[3]) then
       bad = true
     end
@@ -1474,6 +1473,7 @@ local CYCLE, WORK_MS = 0.4, 2
 local qi = 1          -- the job being worked on
 local qk = 0          -- its last band done
 local cycleAt, forceCycle = -1, true
+local cycleForced = false -- this cycle was asked for (a new target, new settings): nothing is kept
 local workViews = {}
 local stats = { asked = 0, failed = 0 } -- the target frame's, for /lbf check
 
@@ -1490,11 +1490,25 @@ local function Prepare(j)
     if j.plate then HideJob(j) return false end
     -- a few hits or seconds still missing: only the "counting" sign
     for i = 1, j.n do
+      j.views[i].shows = nil
       for _, c in ipairs(j.views[i].cells) do c.num:SetAlpha(0) c.wait:SetAlpha(1) c.frame:Show() end
     end
     return false
   end
   local now = GetTime()
+  -- solo: the health the game shows follows a hit by up to HOLD seconds; meanwhile the new hit
+  -- with the old health would make the seconds jump up, so the frames keep what they show (the
+  -- old hits with the old health). Not when a frame shows nothing of this count yet, and not
+  -- for longer than HOLD_MOST: hits that come quicker than that still move the number
+  if not cycleForced and t.lastHit and now - t.lastHit < HOLD and t.workedAt and now - t.workedAt < HOLD_MOST
+      and not Grouped() then
+    local all = true
+    for i = 1, j.n do if j.views[i].shows ~= t.hit then all = false break end end
+    if all then
+      if logOn and not j.plate then Log("k", t.id) end -- a cycle that kept the number
+      return false
+    end
+  end
   j.long = false
   for i = 1, j.n do
     local v = j.views[i]
@@ -1529,12 +1543,7 @@ local function Work(clock, t0)
       local group, inside = Grouped(), Dungeon()
       local solo = not group
       local last, hits, paused = t.lastHit, t.hits, t.paused
-      local role = t == chosen.target and "target" or t == chosen.focus and "focus"
-      if solo and role and hits >= 3 and now - last < HEALTH_LAG and (healthAt[role] or 0) < last then
-        -- solo: the health follows the hit a moment later; until then the hit is not counted
-        -- (target and focus: only for them the game says when the health changed)
-        last, hits, paused = t.prevHit, hits - 1, t.prevPaused
-      end
+      t.workedAt = now
       local gap = (last - t.hit - paused) / (hits - 1)
       local u = now - last
       local T = last - t.hit - paused + gap -- at the last hit
@@ -1658,6 +1667,7 @@ local function Update()
     for i = 1, nJobs do for k = 1, jobs[i].n do jobs[i].views[k].longAt = nil end end
   end
   if collecting then
+    cycleForced = forceCycle
     nJobs, qi, qk, cycleAt, forceCycle = 0, 1, 0, now, false
     np = 0 -- a cycle dropped half way writes nothing
     cycleN = cycleN + 1
@@ -1898,14 +1908,13 @@ local function OnEvent(_, event, a1)
           and action == "WOUND" then PlateHit(u) end
     end)
     pcall(pf.RegisterEvent, pf, "UNIT_COMBAT")
-    -- when the game says the target's or the focus's health changed (the time only)
+    -- the log: when the game says the target's or the focus's health changed (the time only)
     local hf = CreateFrame("Frame")
     hf:SetScript("OnEvent", function(_, e, u)
       if e == "UNIT_HEALTH" and (u == "target" or u == "focus") then
-        healthAt[u] = GetTime()
         -- (logged only for a unit that is counted: not the health of friends)
         local t = u == "target" and cur or u == "focus" and focusTrack
-        if logOn and t and t.hit then LogHit(u == "target" and "ut" or "uf", healthAt[u]) end
+        if logOn and t and t.hit then LogHit(u == "target" and "ut" or "uf", GetTime()) end
       end
     end)
     if not pcall(hf.RegisterUnitEvent, hf, "UNIT_HEALTH", "target", "focus") then pcall(hf.RegisterEvent, hf, "UNIT_HEALTH") end

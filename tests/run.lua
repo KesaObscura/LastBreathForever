@@ -2446,24 +2446,22 @@ local function steps(byHit)
   return up, down
 end
 
-test("solo: the health and the game's word on it in the frame of the hit or up to 0.3 s later: the seconds go only down, step by step", function()
-  for _, lag in ipairs({ 0, 0.1, 0.3 }) do
+test("solo: the health shows in the frame of the hit or up to 0.35 s later: the seconds go only down, step by step", function()
+  for _, lag in ipairs({ 0, 0.1, 0.3, 0.35 }) do
     local up, down = steps(framesOf(lag, true))
     assert(up == 0, "health after " .. lag .. " s: no step up, got +" .. up)
     assert(down <= 1, "health after " .. lag .. " s: no dip, got -" .. down)
   end
-  -- the focus, another enemy than the target: the game's word on the focus's health counts
+  -- the focus, another enemy than the target
   local up, down = steps(framesOf(0.3, true, 0, false, true))
   assert(up == 0 and down <= 1, "the focus: +" .. up .. " / -" .. down)
 end)
 
-test("solo: without the game's word on the health, a hit counts 0.4 s after it at the latest (shown with the next update)", function()
-  -- known cost (in-game check open): until then the seconds dip; the screen follows within one
-  -- update (0.4 s)
+test("solo: the game's word on the health changes nothing (in the game it comes with the hit, the health later)", function()
   for _, lag in ipairs({ 0, 0.3 }) do
     local with, without = framesOf(lag, true), framesOf(lag, false)
     for h = 1, #with do
-      for f = 50, 120 do          -- from 0.83 s after the hit on, as with the word
+      for f = 1, 120 do
         assert(without[h][f] == with[h][f], string.format("health after %s s, hit %d, %.2f s after it: %s, with the word %s",
           lag, h + 5, f / 60, tostring(without[h][f]), tostring(with[h][f])))
       end
@@ -2472,7 +2470,7 @@ test("solo: without the game's word on the health, a hit counts 0.4 s after it a
 end)
 
 test("solo: health later than 0.4 s after the hit: the seconds rise for about one update (0.5 s at most), 1.1 s after the hit they are right", function()
-  -- known cost, accepted: the rule waits 0.4 s at most
+  -- known cost, accepted: the number waits for the health 0.4 s at most
   local with = framesOf(0.6, true)
   local ref = framesOf(0.1, true)
   for h = 1, #with do
@@ -2483,6 +2481,72 @@ test("solo: health later than 0.4 s after the hit: the seconds rise for about on
     end
     assert(high <= 30, "hit " .. (h + 5) .. ": too high for " .. high .. " frames")
   end
+end)
+
+-- the log lines of one fight: does any update keep the number (log code "k")?
+local function kept(group)
+  local ns = fresh({ db = { limit = 0 }, cycle = true, setup = function(m) m.lag, m.group, m.step = 0.3, group, 1 / 60 end })
+  SlashCmdList.LASTBREATHFOREVER("log on")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 12 do
+    M.hp = M.hp - 0.04 M.hit()
+    for _ = 1, 120 do M.tick(1 / 60, 0) end
+  end
+  local n = 0
+  for _, l in ipairs(ns.db.logLines) do if l:find("^[%d.]+ k ") then n = n + 1 end end
+  return n
+end
+
+test("solo the number waits for the health after a hit (written in the log); in a group it never waits", function()
+  assert(kept(0) > 0, "solo: updates right after a hit keep the number")
+  assert(kept(5) == 0, "a group: no update keeps it")
+end)
+
+test("solo, hits quicker than the health follows: the number does not stand still (at most 2 s on one value)", function()
+  local ns = fresh({ db = { limit = 0 }, cycle = true, setup = function(m) m.lag, m.step = 0.3, 1 / 60 end })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  local last, since, most = nil, 0, 0
+  for i = 1, 160 do                                 -- a hit every 0.25 s, 0.5 % each
+    M.hp = M.hp - 0.005 M.hit()
+    for _ = 1, 15 do
+      M.tick(1 / 60, 0)
+      local s = seconds(ns)
+      if i > 40 and s then
+        if s ~= last then since = 0 else since = since + 1 / 60 end
+        most = math.max(most, since)
+      end
+      last = s
+    end
+  end
+  assert(last, "a number at the end")
+  -- (without waiting for the health it stands up to 1.3 s here: whole seconds)
+  assert(most <= 2, string.format("the number stood for %.2f s", most))
+end)
+
+test("solo: right after a hit a new nameplate of the target and a forced update show at once", function()
+  local ns = fresh({ db = { limit = 0, plateSame = true }, cycle = true, setup = function(m) m.lag, m.step = 0.3, 1 / 60 end })
+  local a = mob("a")
+  M.target, M.hp = a, 1
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 8 do a.hp = a.hp - 0.04 M.hp = a.hp M.hit(a) for _ = 1, 120 do M.tick(1 / 60, 0) end end
+  -- its nameplate comes into view just after a hit: a number above it with the next update
+  a.hp = a.hp - 0.04 M.hp = a.hp M.hit(a)
+  M.tick(1 / 60, 0)
+  M.showPlate(1, a)
+  for _ = 1, 10 do M.tick(1 / 60, 0) end
+  assert(plateText(ns, "nameplate1"), "the nameplate shows the seconds at once, not after the wait")
+  for _ = 1, 120 do M.tick(1 / 60, 0) end
+  -- a forced update (as /lbf selftest does after a setting) is never kept
+  local before = M.reveal(anyText(cell(ns)):GetText())
+  assert(before:find("~", 1, true), "with the tilde: " .. before)
+  a.hp = a.hp - 0.04 M.hp = a.hp M.hit(a)
+  M.tick(1 / 60, 0)
+  ns.db.tilde = false
+  ns.ForceCycle()
+  for _ = 1, 20 do M.tick(1 / 60, 0) end
+  local after = M.reveal(anyText(cell(ns)):GetText())
+  assert(not after:find("~", 1, true), "the forced update writes the new look at once: " .. after)
 end)
 
 test("in a group the game's word on the health changes nothing", function()

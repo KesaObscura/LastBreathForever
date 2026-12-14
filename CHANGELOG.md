@@ -1,3 +1,7 @@
+**Last Breath Forever 1.1.2**
+
+- Solo: the seconds no longer jump up for a moment after your hits, and with a wand they no longer dip at each shot.
+
 **Last Breath Forever 1.1.1**
 
 - In dungeons and raids the seconds are closer: on bosses and on the enemies of a pull they no longer read too high for most of the fight.
