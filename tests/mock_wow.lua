@@ -1,7 +1,8 @@
 -- Minimal World of Warcraft: Forever mock for headless tests (Lua 5.1).
 -- The target's health is SECRET: a secret may be stored, formatted and handed to widgets;
 -- comparing (<, >), arithmetic and concatenation raise, so a test fails when the addon tries.
--- Limit: `==` between a secret and a number does not raise in Lua 5.1 (different types).
+-- Limits: `==` between a secret and a number does not raise in Lua 5.1 (different types); a secret
+-- is true in `if` whatever it hides.
 local M = {}
 local SECRET = setmetatable({}, { __mode = "k" })
 local function raise() error("secret touched", 2) end
@@ -15,6 +16,13 @@ function M.secret(v)
 end
 function M.reveal(v) if SECRET[v] ~= nil then return SECRET[v] end return v end
 function issecretvalue(v) return SECRET[v] ~= nil end
+-- type() names the hidden value's own type, so only issecretvalue tells a secret apart
+RAW_TYPE = RAW_TYPE or type
+local rawtype = RAW_TYPE
+function type(v)
+  if rawtype(v) == "userdata" and SECRET[v] ~= nil then return rawtype(SECRET[v]) end
+  return rawtype(v)
+end
 -- the game's own string.format, kept across the reloads of this file (wrapped once, not once more
 -- per reload)
 RAW_STRING_FORMAT = RAW_STRING_FORMAT or string.format
@@ -144,13 +152,38 @@ function UnitIsUnit(a, b)
   return r
 end
 
--- widgets: unknown methods do nothing, the ones the tests look at keep state
+-- widgets: each kind has the methods the addon uses (a misspelled or unknown one is nil, as in
+-- the game); those without a body here do nothing, the ones the tests look at keep state
 local methods = {}
 local function noop() end
--- methods start with a capital letter; any other unknown key is a plain missing field (nil)
-local W = { __index = function(_, k)
-  if methods[k] then return methods[k] end
-  if type(k) == "string" and k:match("^%u") then return noop end
+local function list(s, base)
+  local t = {}
+  for k in pairs(base or {}) do t[k] = true end
+  for k in s:gmatch("%S+") do t[k] = true end
+  return t
+end
+local REGION = list([[ClearAllPoints SetPoint SetAllPoints SetAlpha SetShown Show Hide IsShown SetWidth
+  SetHeight SetSize GetWidth GetHeight GetLeft GetRight GetTop GetCenter GetParent SetParent
+  GetEffectiveScale SetScale GetScale]])
+local FRAME = list([[CreateFontString CreateTexture CreateMaskTexture SetScript GetScript HookScript
+  RegisterEvent RegisterUnitEvent UnregisterEvent IsEventRegistered EnableMouse EnableMouseWheel
+  RegisterForDrag SetMovable StartMoving StopMovingOrSizing SetClampedToScreen SetFrameStrata
+  SetFrameLevel GetFrameLevel SetToplevel SetHitRectInsets SetMotionScriptsWhileDisabled]], REGION)
+local BUTTON = list([[SetText GetText GetFontString SetNormalFontObject SetHighlightFontObject
+  SetDisabledFontObject SetEnabled IsEnabled SetNormalTexture SetPushedTexture SetHighlightTexture
+  GetNormalTexture GetHighlightTexture SetNormalAtlas SetPushedAtlas SetHighlightAtlas]], FRAME)
+local TEXTURE = list([[SetTexture SetColorTexture SetAtlas SetTexCoord SetRotation SetBlendMode
+  SetDesaturated SetDrawLayer SetSnapToPixelGrid SetTexelSnappingBias AddMaskTexture]], REGION)
+local KINDS = {
+  Frame = FRAME, Button = BUTTON, Texture = TEXTURE, MaskTexture = TEXTURE,
+  CheckButton = list("SetChecked GetChecked SetCheckedTexture SetCheckedAtlas SetDisabledCheckedAtlas", BUTTON),
+  FontString = list([[SetText GetText SetTextColor SetTextScale SetFont GetFont SetFontObject SetJustifyH
+    SetJustifyV SetWordWrap GetStringWidth SetDrawLayer]], REGION),
+}
+M.KINDS = KINDS
+local W = { __index = function(o, k)
+  local kind = KINDS[rawget(o, "kind")]
+  if kind and kind[k] then return methods[k] or noop end
 end }
 M.frames = {}
 local function new(kind, parent)
@@ -195,6 +228,8 @@ function methods:GetFrameLevel() return 1 end
 function methods:GetStringWidth() return self.text and #tostring(M.reveal(self.text)) * 6 or 0 end
 function methods:CreateFontString() return new("FontString", self) end
 function methods:CreateTexture() return new("Texture", self) end
+function methods:CreateMaskTexture() return new("MaskTexture", self) end
+function methods:GetParent() return self.parent end
 function methods:GetFontString()
   local fs = rawget(self, "fs")
   if not fs then fs = new("FontString", self) rawset(self, "fs", fs) end
@@ -320,9 +355,15 @@ function M.hidePlate(n)
   M.fire("NAME_PLATE_UNIT_REMOVED", "nameplate" .. n)
   M.plates[n] = nil
 end
+M.secretPlateFrame = false -- the game keeps the nameplate frame of target and focus to itself
 C_NamePlate = { GetNamePlateForUnit = function(u)
   local m = mob(u)
-  for n, x in pairs(M.plates) do if x == m then return M.plateFrames[n] end end
+  for n, x in pairs(M.plates) do
+    if x == m then
+      if M.secretPlateFrame and (u == "target" or u == "focus") then return M.secret(M.plateFrames[n]) end
+      return M.plateFrames[n]
+    end
+  end
 end }
 
 return M

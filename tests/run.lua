@@ -1353,6 +1353,20 @@ test("the game keeps 'same unit' to itself: target and focus on one enemy share 
   end
 end)
 
+test("the game keeps the nameplate frames of target and focus to itself: two enemies, two counts, no error", function()
+  local ns = fresh({ db = { limit = 0, focus = true }, setup = function(m)
+    m.secretGuid, m.secretSame, m.secretPlateFrame = true, true, true
+  end })
+  local a, b = mob("a"), mob("b")
+  M.showPlate(1, a) M.showPlate(2, b)
+  M.target, M.hp = b, b.hp M.focus = a
+  M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 8 do b.hp = b.hp - 0.03 M.hp = b.hp M.hit(b) a.hp = a.hp - 0.05 M.hit(a) M.tick(1, 0) end
+  assert(ns.views[1].track ~= ns.views[2].track, "two counts")
+  assert(seconds(ns) and focusSeconds(ns) and seconds(ns) ~= focusSeconds(ns), "two numbers")
+end)
+
 test("target and focus on one enemy whose nameplate went away: a new target leaves the focus its count", function()
   local ns = fresh({ db = { limit = 0, focus = true }, setup = function(m) m.secretGuid = true end })
   local a, b = mob("a"), mob("b")
@@ -1822,11 +1836,19 @@ test("/lbf selftest: a second start changes nothing; unlocking ends it; its step
 end)
 
 test("show: the game not saying whether you are in a group shows everywhere", function()
-  local ns = fresh({ db = { showSolo = false, showParty = false, showRaid = false } })
-  IsInRaid = function() error("no answer") end
-  ns.CheckGroup() ns.Apply()
-  fight(20, 0.02)
-  assert(shown(ns), "unknown group: shown")
+  -- no answer at all, or answers kept to itself
+  for _, case in ipairs({ "error", "secret" }) do
+    local ns = fresh({ db = { showSolo = false, showParty = false, showRaid = false } })
+    if case == "error" then
+      IsInRaid = function() error("no answer") end
+    else
+      IsInRaid = function() return M.secret(false) end
+      IsInGroup = function() return M.secret(false) end
+    end
+    ns.CheckGroup() ns.Apply()
+    fight(20, 0.02)
+    assert(shown(ns), case .. ": unknown group: shown")
+  end
 end)
 
 test("/lbf selftest: not while the frames are unlocked; stop and start at once keeps one pace", function()
