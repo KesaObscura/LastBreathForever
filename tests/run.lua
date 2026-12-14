@@ -1843,7 +1843,7 @@ test("/lbf selftest walks every setting fully: both sides of a switch, every cho
   local base, seen = copy(ns.db), {}
   local function note(name, v)
     seen[name] = seen[name] or {}
-    seen[name][tostring(v)] = true
+    seen[name][type(v) .. ":" .. tostring(v)] = true
   end
   for _, st in ipairs(ns.SelfTestSteps()) do
     local d = copy(base)
@@ -1855,7 +1855,7 @@ test("/lbf selftest walks every setting fully: both sides of a switch, every cho
     local s = seen[name] or {}
     local want = kind.list or kind.range
     for _, v in ipairs(want) do
-      assert(s[tostring(v)], "no step sets " .. name .. " to " .. tostring(v))
+      assert(s[type(v) .. ":" .. tostring(v)], "no step sets " .. name .. " to " .. tostring(v))
     end
   end
   for k, kind in pairs(KIND) do
