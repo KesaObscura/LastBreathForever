@@ -220,8 +220,11 @@ function methods:GetWidth() return self.w or 100 end
 function methods:SetSize(w, h) self.w, self.h = w, h end
 function methods:SetHeight(h) self.h = h end
 function methods:GetHeight() return self.h or 0 end
-function methods:GetLeft() return M.lt and M.lt[1] end
-function methods:GetTop() return M.lt and M.lt[2] end
+-- where a widget is on screen: its own rect (left, right, top) if a test gave one, else M.lt
+function methods:GetLeft() if self.rect then return self.rect.left end return M.lt and M.lt[1] end
+function methods:GetRight() return self.rect and self.rect.right end
+function methods:GetTop() if self.rect then return self.rect.top end return M.lt and M.lt[2] end
+function methods:GetEffectiveScale() return self.effScale end
 function methods:GetCenter() return M.center and M.center[1], M.center and M.center[2] end
 function methods:SetPoint(...) self.point = { ... } end
 function methods:GetFrameLevel() return 1 end
@@ -245,7 +248,10 @@ end
 UIParent = new("Frame")
 UISpecialFrames = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) M.chat[#M.chat + 1] = m end }
-GameTooltip = { lines = {}, SetOwner = function() end, Show = function() end, Hide = function() end,
+GameTooltip = { lines = {}, Show = function() end, Hide = function() end,
+  SetOwner = function(self, owner, anchor) self.owner, self.anchor, self.point = owner, anchor, nil end,
+  ClearAllPoints = function(self) self.point = nil end,
+  SetPoint = function(self, ...) self.point = { ... } end,
   SetText = function(self, t) self.lines = { t } end,
   AddLine = function(self, t) self.lines[#self.lines + 1] = t end,
   AddDoubleLine = function(self, a, b) self.lines[#self.lines + 1] = a .. " " .. b end }

@@ -2044,6 +2044,32 @@ test("1.1.0, yellow per frame: the target yellow, the focus and the nameplate wi
   assert(s3 and not y3, "nameplate: white")
 end)
 
+test("settings tooltips stand beside the window, on the side with room, level with the control", function()
+  local ns = fresh()
+  ns.ToggleOptions(true)
+  local win = ns.optionsWindow
+  local w = win.widgets.warn.plus
+  local function at(left, right, ui, winScale)
+    UIParent.w, UIParent.effScale = 1920, ui or 1
+    win.rect, win.effScale = { left = left, right = right, top = 900 }, winScale or ui or 1
+    w.rect, w.effScale = { left = left + 20, right = left + 40, top = 700 }, winScale or ui or 1
+    w.scripts.OnEnter(w)
+    return GameTooltip.anchor, GameTooltip.point
+  end
+  local a, p = at(400, 800)
+  assert(a == "ANCHOR_NONE" and p[1] == "TOPLEFT" and p[4] == 804 and p[5] == 700, "room on the right: right of the window")
+  a, p = at(1300, 1800)
+  assert(p and p[1] == "TOPRIGHT" and p[4] == 1296 and p[5] == 700, "little room on the right: left of the window")
+  a, p = at(100, 1850)
+  assert(a == "ANCHOR_RIGHT" and not p, "no room on either side: at the control")
+  -- the window drawn at twice the size of the screen's units
+  a, p = at(200, 400, 1, 2)
+  assert(p and p[1] == "TOPLEFT" and p[4] == 804 and p[5] == 1400, "scaled window: " .. tostring(p and p[4]))
+  win.rect = nil
+  a, p = at(400, 800) win.rect = nil w.scripts.OnEnter(w)
+  assert(GameTooltip.anchor == "ANCHOR_RIGHT", "the game not saying where the window is: at the control")
+end)
+
 test("settings: a yellow that is not above the red is greyed and its tip says why", function()
   local ns = fresh({ db = { urgent = 30, warn = 20 } })
   ns.ToggleOptions(true)
