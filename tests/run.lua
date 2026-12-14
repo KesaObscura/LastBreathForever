@@ -1332,6 +1332,49 @@ test("the game keeps 'same unit' to itself: target and its nameplate still show 
   assert(seconds(ns) and seconds(ns) == num(plateText(ns, "nameplate2")), "the same number")
 end)
 
+test("the game keeps 'same unit' to itself: target and focus on one enemy share one count by its nameplate, two enemies do not", function()
+  for _, case in ipairs({ { "one enemy", true }, { "two enemies", false } }) do
+    local ns = fresh({ db = { limit = 0, focus = true }, setup = function(m) m.secretGuid = true m.secretSame = true end })
+    local a, b = mob("a"), mob("b")
+    M.showPlate(1, a) M.showPlate(2, b)
+    M.target, M.hp = b, b.hp
+    M.focus = case[2] and b or a
+    M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+    M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+    for _ = 1, 8 do
+      b.hp = b.hp - 0.03 M.hp = b.hp M.hit(b)
+      if not case[2] then a.hp = a.hp - 0.05 M.hit(a) end
+      M.tick(1, 0)
+    end
+    local same = ns.views[1].track == ns.views[2].track
+    assert(same == case[2], case[1] .. ": one count is " .. tostring(same))
+    assert(seconds(ns) and focusSeconds(ns), case[1] .. ": both frames show a number")
+    if not case[2] then assert(seconds(ns) ~= focusSeconds(ns), "two enemies: two numbers") end
+  end
+end)
+
+test("target and focus on one enemy whose nameplate went away: a new target leaves the focus its count", function()
+  local ns = fresh({ db = { limit = 0, focus = true }, setup = function(m) m.secretGuid = true end })
+  local a, b = mob("a"), mob("b")
+  M.showPlate(1, a)
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 4 do a.hp = a.hp - 0.03 M.hit(a) M.tick(1, 0) end     -- counted by its nameplate
+  M.target, M.hp = a, a.hp M.focus = a
+  M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  for _ = 1, 4 do a.hp = a.hp - 0.03 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  M.hidePlate(1)
+  for _ = 1, 4 do a.hp = a.hp - 0.03 M.hp = a.hp M.hit(a) M.tick(1, 0) end
+  local before = focusSeconds(ns)
+  local track = ns.views[2].track
+  M.target, M.hp = b, 1 M.fire("PLAYER_TARGET_CHANGED")
+  M.tick(0.4, 0)
+  assert(ns.views[2].track == track, "the focus keeps the count")
+  near(focusSeconds(ns), before - 0.4, 1, "the focus's seconds go on")
+  local hits = track.hits
+  for _ = 1, 3 do a.hp = a.hp - 0.03 M.hit(a) M.tick(1, 0) end
+  assert(ns.views[2].track == track and track.hits == hits + 3, "the focus's hits go on in the kept count")
+end)
+
 test("the target's nameplate goes away and comes back: its count goes on, no jump", function()
   local ns = fresh({ db = { limit = 0 }, setup = function(m) m.secretGuid = true end })
   local b = mob("boss")
@@ -2230,6 +2273,146 @@ test("solo: a hit counts once its damage shows in the health, the seconds do not
   M.tick(0.2, 0)                                   -- the hit is known, its damage not yet
   local at = seconds(ns)
   assert(before and at and at <= before, "no jump up at the hit: " .. tostring(before) .. " -> " .. tostring(at))
+end)
+
+-- a fight in frames of 1/60 s with the real update cycle: a hit every 2 s (uneven: gaps from
+-- 0.5 s to 3.3 s in no order), 4 % each; the seconds on screen in every frame from the 6th hit
+-- on (uneven: the 3rd), by hit.
+-- focus: the enemy is the focus, the target another enemy nobody hits
+local UNEVEN = { 1.0, 3.0, 0.5, 2.5, 1.5, 1.0, 3.3, 0.7, 2.0, 1.2, 2.7, 0.8 }
+local function framesOf(lag, healthEvent, group, uneven, focus)
+  local ns = fresh({ db = { limit = 0, focus = focus or nil }, cycle = true, setup = function(m)
+    m.lag, m.noHealthEvent, m.group, m.step = lag, not healthEvent, group or 0, 1 / 60
+  end })
+  local e = M.target
+  if focus then
+    e = mob("f")
+    M.focus = e M.fire("PLAYER_FOCUS_CHANGED")
+  end
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  local byHit = {}
+  for i = 1, 12 do
+    if e == M.target then M.hp = M.hp - 0.04 else e.hp = e.hp - 0.04 end
+    M.hit(e)
+    local list = {}
+    for f = 1, uneven and math.floor(UNEVEN[i] * 60 + 0.5) or 120 do
+      M.tick(1 / 60, 0)
+      list[f] = focus and focusSeconds(ns) or seconds(ns)
+    end
+    if i >= (uneven and 3 or 6) then byHit[#byHit + 1] = list end
+  end
+  return byHit
+end
+-- the biggest step up and down between two frames
+local function steps(byHit)
+  local up, down, prev = 0, 0, nil
+  for _, list in ipairs(byHit) do
+    for f = 1, #list do
+      local s = list[f]
+      assert(s, "a number in every frame")
+      if prev then up, down = math.max(up, s - prev), math.max(down, prev - s) end
+      prev = s
+    end
+  end
+  return up, down
+end
+
+test("solo: the health and the game's word on it in the frame of the hit or up to 0.3 s later: the seconds go only down, step by step", function()
+  for _, lag in ipairs({ 0, 0.1, 0.3 }) do
+    local up, down = steps(framesOf(lag, true))
+    assert(up == 0, "health after " .. lag .. " s: no step up, got +" .. up)
+    assert(down <= 1, "health after " .. lag .. " s: no dip, got -" .. down)
+  end
+  -- the focus, another enemy than the target: the game's word on the focus's health counts
+  local up, down = steps(framesOf(0.3, true, 0, false, true))
+  assert(up == 0 and down <= 1, "the focus: +" .. up .. " / -" .. down)
+end)
+
+test("solo: without the game's word on the health, a hit counts 0.4 s after it at the latest (shown with the next update)", function()
+  -- known cost (in-game check open): until then the seconds dip; the screen follows within one
+  -- update (0.4 s)
+  for _, lag in ipairs({ 0, 0.3 }) do
+    local with, without = framesOf(lag, true), framesOf(lag, false)
+    for h = 1, #with do
+      for f = 50, 120 do          -- from 0.83 s after the hit on, as with the word
+        assert(without[h][f] == with[h][f], string.format("health after %s s, hit %d, %.2f s after it: %s, with the word %s",
+          lag, h + 5, f / 60, tostring(without[h][f]), tostring(with[h][f])))
+      end
+    end
+  end
+end)
+
+test("solo: health later than 0.4 s after the hit: the seconds rise for about one update (0.5 s at most), 1.1 s after the hit they are right", function()
+  -- known cost, accepted: the rule waits 0.4 s at most
+  local with = framesOf(0.6, true)
+  local ref = framesOf(0.1, true)
+  for h = 1, #with do
+    local high = 0
+    for f = 1, 120 do
+      if with[h][f] > ref[h][f] + 1 then high = high + 1 end
+      if f >= 66 then assert(math.abs(with[h][f] - ref[h][f]) <= 1, "1.1 s after hit " .. (h + 5) .. ": right again") end
+    end
+    assert(high <= 30, "hit " .. (h + 5) .. ": too high for " .. high .. " frames")
+  end
+end)
+
+test("in a group the game's word on the health changes nothing", function()
+  for _, lag in ipairs({ 0.1, 0.3 }) do
+    local with, without = framesOf(lag, true, 5, true), framesOf(lag, false, 5, true)
+    for h = 1, #with do
+      for f = 1, #with[h] do
+        assert(with[h][f] == without[h][f], "a party, health after " .. lag .. " s, hit " .. (h + 2) .. ", frame " .. f)
+      end
+    end
+  end
+end)
+
+test("a boss fight left through a loading screen is over; a reload during one keeps it", function()
+  -- a dungeon group, trash pulled after the loading screen: counted as trash unless the game says
+  -- the boss fight goes on
+  local function after(loading, still)
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance = 5, "party" end })
+    if loading then
+      M.fire("ENCOUNTER_START", 600)
+      M.encounter = still
+      M.fire("PLAYER_ENTERING_WORLD")
+    end
+    fight(20, 0.01)
+    return seconds(ns)
+  end
+  local trash = after(false)
+  local boss = (function()
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance = 5, "party" end })
+    M.fire("ENCOUNTER_START", 600)
+    fight(20, 0.01)
+    return seconds(ns)
+  end)()
+  assert(trash and boss and boss > trash + 5, "the two rules differ: " .. tostring(trash) .. " / " .. tostring(boss))
+  near(after(true, false), trash, 1, "loading screen, no boss fight any more")
+  near(after(true, true), boss, 1, "reload in a boss fight")
+end)
+
+test("ERRORS: an error while the seconds are worked out hides them, warns once, is counted for /lbf check, and they come back", function()
+  local ns = fresh({ db = { limit = 0 } })
+  fight(12, 0.02)
+  assert(shown(ns), "a number before")
+  M.chat = {}
+  M.breakCurves = true
+  M.tick(1, 0)
+  assert(not shown(ns), "no number while the game breaks it")
+  assert(ns.errs.n > 0, "the error is counted")
+  M.tick(2, 0)
+  local warned = 0
+  for _, line in ipairs(M.chat) do if line:find(ns.L.warnBroken, 1, true) then warned = warned + 1 end end
+  assert(warned == 1, "one warning in the chat, got " .. warned)
+  M.breakCurves = false
+  M.hp = M.hp - 0.02 M.hit() M.tick(1, 0)
+  assert(shown(ns), "the number is back once the game answers again")
+  M.combat = false M.fire("PLAYER_REGEN_ENABLED")
+  SlashCmdList.LASTBREATHFOREVER("check")
+  local found
+  for _, line in ipairs(M.chat) do if line:find("err%[n=%d+ at=[%w_]+%.lua:%d+%]") then found = true end end
+  assert(found, "/lbf check names the place of the error: " .. table.concat(M.chat, " | "))
 end)
 
 test("a boss in a group: the first seconds of the pull count less, and the number shows after 10 s of the fight", function()

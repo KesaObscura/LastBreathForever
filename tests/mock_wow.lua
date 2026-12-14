@@ -36,6 +36,7 @@ M.secretGuid = false   -- dungeons: the game does not tell targets apart
 M.secretSame = false   -- UnitIsUnit keeps its answer to itself
 M.noUnitEvents = {}    -- [unit] = true: the game sends no hits for this unit
 M.noCurves = false     -- a client without the curve API
+M.breakCurves = false  -- curves raise an error (a game change the addon does not know)
 function GetTime() return M.now end
 function GetLocale() return M.locale or "enUS" end
 function InCombatLockdown() return M.combat end
@@ -56,6 +57,8 @@ M.mob = mob
 -- As in the game, the health a hit took shows M.lag seconds after the hit's event (measured in
 -- the client: the event comes first); until then the health read is the one from before the hit
 M.lag = 0.2
+M.noHealthEvent = false -- the game sends no UNIT_HEALTH (the health still follows after M.lag)
+M.step = 0.2            -- seconds per frame in M.tick
 local function hpNow(m) if m == M.target then return M.hp end return m.hp or 1 end
 local function hpOf(m)
   if m.lagUntil and M.now < m.lagUntil - 1e-9 then return m.lagHp end
@@ -69,6 +72,7 @@ local function Curve(step)
   function c:SetType(t) self.step = (t == 1) end
   function c:ClearPoints() self.pts = {} end
   function c:AddPoint(x, y)
+    if M.breakCurves then error("the game broke") end
     if SECRET[x] ~= nil or SECRET[y] ~= nil then error("AddPoint: secret") end
     local last = self.pts[#self.pts]
     if last and x <= last[1] then error("AddPoint: " .. tostring(x) .. " after " .. tostring(last[1]), 2) end
@@ -222,6 +226,17 @@ function M.visible(f)
   return true
 end
 
+-- events reach a frame only when it registered them (RegisterUnitEvent: only for its units)
+function methods:RegisterEvent(e) self.events = self.events or {} self.events[e] = true end
+function methods:RegisterUnitEvent(e, ...)
+  self.events = self.events or {}
+  local u = {}
+  for i = 1, select("#", ...) do u[select(i, ...)] = true end
+  self.events[e] = u
+end
+function methods:UnregisterEvent(e) if self.events then self.events[e] = nil end end
+function methods:IsEventRegistered(e) return self.events ~= nil and self.events[e] ~= nil end
+
 function M.load(root)
   local ns = {}
   for _, file in ipairs({ "Locale.lua", "Skin.lua", "Core.lua", "Options.lua", "SelfTest.lua" }) do
@@ -232,11 +247,16 @@ function M.load(root)
   return ns
 end
 function M.fire(e, ...)
+  local a1 = ...
   for i = 1, #M.frames do
     local f = M.frames[i]
-    if f.scripts.OnEvent then f.scripts.OnEvent(f, e, ...) end
+    local r = f.events and f.events[e]
+    if f.scripts.OnEvent and (r == true or (type(r) == "table" and r[a1])) then f.scripts.OnEvent(f, e, ...) end
   end
 end
+-- a boss fight is going on (the game's IsEncounterInProgress)
+M.encounter = false
+function IsEncounterInProgress() return M.encounter end
 -- C_Timer.After: run when their time has come, checked at every tick
 M.timers = {}
 C_Timer = { After = function(d, f) M.timers[#M.timers + 1] = { at = M.now + d, f = f } end }
@@ -251,19 +271,22 @@ local errorHandler = function(e) error(e, 0) end
 function geterrorhandler() return errorHandler end
 function seterrorhandler(f) errorHandler = f end
 function M.tick(seconds, hpPerSecond)
-  local steps = math.floor(seconds / 0.2 + 0.5)
+  local dt = M.step
+  local steps = math.floor(seconds / dt + 0.5)
   for _ = 1, steps do
-    M.now = M.now + 0.2
-    M.hp = math.max(0, M.hp - (hpPerSecond or 0) * 0.2)
-    -- the health a hit took is there now: the game says so
+    M.now = M.now + dt
+    M.hp = math.max(0, M.hp - (hpPerSecond or 0) * dt)
+    -- the health a hit took is there now: the game says so for every unit name of the mob
+    local due = {}
     for _, u in ipairs({ "target", "focus" }) do
       local m = mob(u)
-      if m and m.lagUntil and M.now >= m.lagUntil - 1e-9 then
+      if m and (m.lagUntil and M.now >= m.lagUntil - 1e-9 or due[m]) then
         m.lagUntil = nil
-        M.fire("UNIT_HEALTH", u)
+        due[m] = true
+        if not M.noHealthEvent then M.fire("UNIT_HEALTH", u) end
       end
     end
-    M.ev.scripts.OnUpdate(M.ev, 0.2)
+    M.ev.scripts.OnUpdate(M.ev, dt)
     M.runTimers()
   end
 end
@@ -271,7 +294,8 @@ end
 function M.hit(m)
   m = m or M.target
   if m then
-    if m.wasHit and M.lag > 0 and m.seenHp then m.lagHp, m.lagUntil = m.seenHp, M.now + M.lag end
+    -- (lag 0: the health and the game's word on it come in the frame of the hit)
+    if m.wasHit and m.seenHp then m.lagHp, m.lagUntil = m.seenHp, M.now + M.lag end
     m.seenHp = hpNow(m)
     m.wasHit = true
   end
