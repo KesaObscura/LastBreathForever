@@ -2523,6 +2523,40 @@ test("solo, hits quicker than the health follows: the number does not stand stil
   assert(most <= 2, string.format("the number stood for %.2f s", most))
 end)
 
+test("solo, quick hits, work spread over frames: target and focus are worked out again at least every 0.95 s", function()
+  local ns = fresh({ db = { limit = 0, focus = true, plates = true, allPlates = true, plateSame = true }, cycle = true,
+    setup = function(m) m.lag, m.step = 0.3, 1 / 60 end })
+  SlashCmdList.LASTBREATHFOREVER("log on")
+  local ms = 0
+  debugprofilestop = function() return ms end
+  local real = UnitHealthPercent
+  UnitHealthPercent = function(...) ms = ms + 0.12 return real(...) end  -- each answer costs time
+  local a, f = mob("a"), mob("f")
+  M.target, M.hp = a, 1 M.fire("PLAYER_TARGET_CHANGED")
+  M.focus = f M.fire("PLAYER_FOCUS_CHANGED")
+  M.showPlate(1, a) M.showPlate(2, f)
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 200 do
+    a.hp = a.hp - 0.001 M.hp = a.hp M.hit(a)
+    f.hp = f.hp - 0.001 M.hit(f)
+    for _ = 1, 15 do M.tick(1 / 60, 0) end                    -- a hit on each every 0.25 s
+  end
+  UnitHealthPercent, debugprofilestop = real, nil
+  local last, most, n = {}, {}, 0
+  for _, l in ipairs(ns.db.logLines) do
+    local t, id = l:match("^([%d.]+) c (%d+) ")
+    if t then
+      t, n = tonumber(t), n + 1
+      if last[id] then most[id] = math.max(most[id] or 0, t - last[id]) end
+      last[id] = t
+    end
+  end
+  assert(n > 20, "worked-out updates in the log")
+  for id, gap in pairs(most) do
+    assert(gap <= 0.95, string.format("count %s: %.2f s between two worked-out updates", id, gap))
+  end
+end)
+
 test("solo: right after a hit a new nameplate of the target and a forced update show at once", function()
   local ns = fresh({ db = { limit = 0, plateSame = true }, cycle = true, setup = function(m) m.lag, m.step = 0.3, 1 / 60 end })
   local a = mob("a")

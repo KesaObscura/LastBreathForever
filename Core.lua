@@ -1543,7 +1543,7 @@ local function Work(clock, t0)
       local group, inside = Grouped(), Dungeon()
       local solo = not group
       local last, hits, paused = t.lastHit, t.hits, t.paused
-      t.workedAt = now
+      t.workedAt = cycleAt -- the cycle's start: every job of this enemy in it counts the same
       local gap = (last - t.hit - paused) / (hits - 1)
       local u = now - last
       local T = last - t.hit - paused + gap -- at the last hit
