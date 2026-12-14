@@ -2058,16 +2058,33 @@ test("settings tooltips stand beside the window, on the side with room, level wi
   end
   local a, p = at(400, 800)
   assert(a == "ANCHOR_NONE" and p[1] == "TOPLEFT" and p[4] == 804 and p[5] == 700, "room on the right: right of the window")
+  a, p = at(1000, 1500)
+  assert(a == "ANCHOR_NONE" and p[1] == "TOPLEFT" and p[4] == 1504, "420 on the right, more on the left: still right")
   a, p = at(1300, 1800)
-  assert(p and p[1] == "TOPRIGHT" and p[4] == 1296 and p[5] == 700, "little room on the right: left of the window")
+  assert(a == "ANCHOR_NONE" and p[1] == "TOPRIGHT" and p[4] == 1296 and p[5] == 700, "little room on the right: left of the window")
+  a, p = at(1300, 1650)
+  assert(a == "ANCHOR_NONE" and p[1] == "TOPRIGHT" and p[4] == 1296, "270 on the right, more on the left: left")
+  a, p = at(250, 1700)
+  assert(a == "ANCHOR_NONE" and p[1] == "TOPRIGHT" and p[4] == 246, "250 on the left is room enough")
   a, p = at(100, 1850)
   assert(a == "ANCHOR_RIGHT" and not p, "no room on either side: at the control")
-  -- the window drawn at twice the size of the screen's units
+  -- the window drawn at twice the size of the screen's units; a screen scale other than 1
   a, p = at(200, 400, 1, 2)
   assert(p and p[1] == "TOPLEFT" and p[4] == 804 and p[5] == 1400, "scaled window: " .. tostring(p and p[4]))
+  a, p = at(400, 800, 0.64)
+  assert(p and p[1] == "TOPLEFT" and p[4] == 804 and p[5] == 700, "screen scale 0.64: " .. tostring(p and p[4]))
+  -- the game not saying where the window is: at the control
+  at(400, 800)
   win.rect = nil
-  a, p = at(400, 800) win.rect = nil w.scripts.OnEnter(w)
-  assert(GameTooltip.anchor == "ANCHOR_RIGHT", "the game not saying where the window is: at the control")
+  w.scripts.OnEnter(w)
+  assert(GameTooltip.anchor == "ANCHOR_RIGHT" and not GameTooltip.point, "window place unknown: at the control")
+  -- a control straight on the screen, not in a window: at the control
+  at(400, 800)
+  local parent = w.parent
+  w.parent = UIParent
+  w.scripts.OnEnter(w)
+  w.parent = parent
+  assert(GameTooltip.anchor == "ANCHOR_RIGHT" and not GameTooltip.point, "no window: at the control")
 end)
 
 test("settings: a yellow that is not above the red is greyed and its tip says why", function()
