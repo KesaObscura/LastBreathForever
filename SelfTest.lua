@@ -97,6 +97,8 @@ do
     for _, l in ipairs(ns.LANGUAGES) do
       add("language=" .. l.code, function(db) db.language = l.code end)
     end
+    -- and back to the game's own language after another one
+    add("language=auto", function(db) db.language = "auto" end)
     -- where trouble is most likely: everything on at once, at the ends of the ranges
     local function all(db, own)
       db.target, db.focus, db.plates, db.allPlates = true, true, true, true

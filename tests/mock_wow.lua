@@ -62,8 +62,8 @@ local function mob(unit)
 end
 M.mob = mob
 -- the target's health is M.hp (the tests move it); other mobs carry their own
--- As in the game, the health a hit took shows M.lag seconds after the hit's event (measured in
--- the client: the event comes first); until then the health read is the one from before the hit
+-- The health a hit took shows M.lag seconds after the hit's event; until then the health read is
+-- the one from before the hit
 M.lag = 0.2
 M.noHealthEvent = false -- the game sends no UNIT_HEALTH (the health still follows after M.lag)
 M.step = 0.2            -- seconds per frame in M.tick

@@ -9,8 +9,8 @@ screen, commands) -> Options.lua (settings window) -> SelfTest.lua (`/lbf selfte
 
 ## Rules
 
-- **No technical notes in this repository** (owner, 11 Nov, as for Full Mana Forever): what was
-  found out about the game, test results, the owner's decisions, the roadmap and store text
+- **No technical notes in this repository** (as for Full Mana Forever): what was found
+  out about the game, test results, the owner's decisions, the roadmap and store text
   drafts live in the owner's private repository (folder `LastBreathForever/`, file
   `LBF-CLAUDE.md`). **Before any work, attach that repository (ask the owner if it is not in the
   session) and read `LBF-CLAUDE.md`**; write new findings and decisions there, never here. Code
@@ -23,11 +23,11 @@ screen, commands) -> Options.lua (settings window) -> SelfTest.lua (`/lbf selfte
 - Other addons: ideas only, never code.
 - Every user-visible text in all 9 locale tables (esMX falls back to esES); every clickable
   control has a tooltip, also while greyed out.
-- **`/lbf selftest` grows with the addon** (owner, 19 Nov): every new or changed setting gets its
+- **`/lbf selftest` grows with the addon**: every new or changed setting gets its
   steps in `SelfTest.lua` (a flip, every choice of a list, the ends of a range, and a combination
   where it is likely to break); a test fails for a setting in `DEFAULTS` or `LOOK` without steps.
   Settings left out on purpose go into `SKIP` with the reason.
-- **Who tests a fix** (owner, 11 Dec): a finding is tested again after its fix by the one who
+- **Who tests a fix**: a finding is tested again after its fix by the one who
   found it; a change of our own is tested by an independent agent that did not write it. Only
   then the build goes to the owner.
 - Run the tests after every change: `lua5.1 tests/run.lua` must end with `0 failed`.

@@ -1,4 +1,4 @@
-# CurseForge gallery images (1280x720) and the GitHub social preview (1280x640) from the owner's
+# CurseForge gallery images (1280x720) and the GitHub social preview (1280x640) from
 # in-game screenshots (English addon texts), in the gallery style of the Forever series.
 # Usage: python3 tools/gallery.py <work dir>/   (needs Pillow and the Inter fonts; not in the zip)
 # The work dir holds images/<name>.png (or .jpg) and the icon as icon.png; the results go to <work dir>/out/.
