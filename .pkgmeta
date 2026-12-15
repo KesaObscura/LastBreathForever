@@ -6,3 +6,6 @@ ignore:
   - CLAUDE.md
   - CURSEFORGE.md
   - .gitattributes
+  - .gitignore
+  - .github
+  - .pkgmeta

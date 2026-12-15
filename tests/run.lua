@@ -458,7 +458,7 @@ test("show: target only in a raid, focus everywhere; joining a group shows it, u
   assert(M.visible(ns.hud), "unlocked: shown to be placed")
 end)
 
-test("show: an option of a test build is dropped, the new boxes start ticked", function()
+test("show: an old key is dropped, the new boxes start ticked", function()
   local ns = fresh({ db = { where = "raid" } })
   assert(ns.db.where == nil and ns.db.showSolo and ns.db.f.showRaid and ns.db.p.showParty)
 end)
@@ -757,7 +757,7 @@ test("unlocked with the focus frame: two plates, each keeps its own place", func
   assert(not M.visible(v2.plate), "switched off: no second plate")
 end)
 
-test("release: no screenshots of the test builds, an old switch is cleared", function()
+test("release: no screenshots, an old switch is cleared", function()
   local ns = fresh({ db = { shots = true } })
   assert(ns.db.shots == nil, "cleared at login")
   local n = 0
@@ -2243,7 +2243,7 @@ test("1.1.0, unlock: the window's button closes the window; the buttons to lock 
   assert(not M.visible(ns.hud), "locked: the target's seconds are off again")
 end)
 
-test("1.1.0, /lbf: a word that is no command lists the commands; data of test builds is dropped", function()
+test("1.1.0, /lbf: a word that is no command lists the commands; old keys are dropped", function()
   local ns = fresh({ db = { probeLog = { "x" }, probeBar = { statusBarOk = 1 } } })
   assert(ns.db.probeLog == nil and ns.db.probeBar == nil)
   local n = #M.chat

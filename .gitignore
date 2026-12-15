@@ -1,0 +1,5 @@
+# test zips, logs and saved settings never go into the repository
+*.zip
+*.log
+WTF/
+SavedVariables/

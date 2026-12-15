@@ -251,10 +251,10 @@ local function InitDB()
   if type(db.plateY) ~= "number" or math.abs(db.plateY) > ns.PLATE_Y then db.plateY = DEFAULTS.plateY end
   if type(db.plateX) ~= "number" or math.abs(db.plateX) > ns.PLATE_X then db.plateX = DEFAULTS.plateX end
   if not InList(ns.PLATE_AT, db.plateAt) then db.plateAt = DEFAULTS.plateAt end
-  db.where, db.probeLog, db.probeBar = nil, nil, nil -- left by test builds
+  db.where, db.probeLog, db.probeBar = nil, nil, nil -- old keys no longer used
   own(db.p)
   look(db.p, ns.PLATE_LIMITS)
-  db.onPlate = nil -- an option of a test build
+  db.onPlate = nil -- an old key no longer used
   local known = db.language == "auto"
   for _, l in ipairs(ns.LANGUAGES) do if l.code == db.language then known = true end end
   if not known then db.language = "auto" end
@@ -264,7 +264,7 @@ local function InitDB()
     if p ~= nil and (type(p) ~= "table" or type(p[1]) ~= "number" or type(p[2]) ~= "number") then db[key] = nil end
   end
   if type(db.checks) ~= "table" then db.checks = {} end
-  db.shots = nil -- a switch of the test builds
+  db.shots = nil -- an old key no longer used
   if type(db.logLines) ~= "table" then db.logLines = {} end
   if db.logOld ~= nil and type(db.logOld) ~= "table" then db.logOld = nil end
   if db.log ~= true then db.log = nil end
