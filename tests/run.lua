@@ -109,7 +109,7 @@ test("the version in the TOC is the version in the code", function()
   assert(ns.BUILD == nil and ns.VERSION_TEXT == ns.VERSION)
 end)
 
-test("TOC: live and test realm clients, the name in the addon's colour", function()
+test("TOC: live client and the 1.60.2 test server, the name in the addon's colour", function()
   local toc = io.open(root .. "LastBreathForever.toc"):read("*a")
   local iface = toc:match("\n## Interface: ([^\r\n]+)") or toc:match("^## Interface: ([^\r\n]+)")
   assert(iface == "16001, 16002", "Interface: " .. tostring(iface))

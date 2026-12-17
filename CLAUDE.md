@@ -1,6 +1,6 @@
 # Working on Last Breath Forever
 
-WoW: Forever addon (client 1.60.1, interface 16001): about how many seconds the current target has
+WoW: Forever addon (client 1.60.1, interface 16001; the TOC also lists 16002 for the 1.60.2 PTR): about how many seconds the current target has
 left. Plain Lua 5.1, no libraries. Third addon of the Forever series with Full Mana Forever and
 Full Health Forever (same owner, same rules).
 Files load in TOC order: Locale.lua (9 languages) -> Skin.lua (the series' window look, a copy of

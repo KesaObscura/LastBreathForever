@@ -1,7 +1,7 @@
 **Last Breath Forever 1.1.3**
 
-- Works on the WoW Forever test realm (client 1.60.2) as well as on the live realm (1.60.1).
-- The addon's name is shown in its own colour in the addon list and in the addon menu at the minimap.
+- Also loads on the WoW Forever 1.60.2 test server (PTR) without being marked out of date
+- The name *Last Breath Forever* in the addon list and the addon menu is now purple, like the name in the chat
 
 **Last Breath Forever 1.1.2**
 
