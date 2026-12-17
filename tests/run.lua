@@ -114,6 +114,7 @@ test("TOC: live and test realm clients, the name in the addon's colour", functio
   local iface = toc:match("\n## Interface: ([^\r\n]+)") or toc:match("^## Interface: ([^\r\n]+)")
   assert(iface == "16001, 16002", "Interface: " .. tostring(iface))
   assert(select(2, toc:gsub("## Interface:", "")) == 1, "one Interface line")
+  assert(select(2, toc:gsub("\n## Title:", "")) == 1, "one Title line")
   local title = toc:match("\n## Title: ([^\r\n]+)")
   assert(title == "|cffd650f0Last Breath Forever|r", "Title: " .. tostring(title))
   -- the colour is the chat prefix's, and no localized title is left white
