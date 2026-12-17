@@ -1,5 +1,5 @@
-## Interface: 16001
-## Title: Last Breath Forever
+## Interface: 16001, 16002
+## Title: |cffd650f0Last Breath Forever|r
 ## Notes: Time to die: about how many seconds your target, your focus and every enemy have left, live in combat, also above their nameplates. See which mob of a pull dies first; the last seconds in red.
 ## Notes-deDE: Time to die: wie viele Sekunden dein Ziel, dein Fokus und jeder Gegner über seiner Namensplakette ungefähr noch lebt, live im Kampf. Du siehst, welcher Gegner eines Pulls zuerst fällt; die letzten Sekunden in Rot.
 ## Notes-ruRU: Time to die: сколько примерно секунд осталось жить цели, фокусу и каждому врагу над его табличкой, прямо в бою. Видно, какой моб пулла умрёт первым; последние секунды красным.
@@ -10,7 +10,7 @@
 ## Notes-koKR: Time to die: 전투 중 대상, 주시 대상, 이름표 위의 모든 적이 대략 몇 초 뒤에 죽는지 보여 줍니다. 어떤 적이 먼저 죽는지 보이고, 마지막 몇 초는 빨간색입니다.
 ## Notes-zhCN: Time to die：在战斗中显示你的目标、焦点和每个敌人（在其姓名板上方）大约还能活几秒。看出哪个怪先死；最后几秒显示为红色。
 ## Notes-zhTW: Time to die：在戰鬥中顯示你的目標、專注目標和每個敵人（在其姓名板上方）大約還能活幾秒。看出哪隻怪先死；最後幾秒顯示為紅色。
-## Version: 1.1.2
+## Version: 1.1.3
 ## IconTexture: Interface\AddOns\LastBreathForever\icon
 ## AddonCompartmentFunc: LastBreathForever_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: LastBreathForever_OnCompartmentEnter

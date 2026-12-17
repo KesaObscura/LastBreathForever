@@ -1,3 +1,8 @@
+**Last Breath Forever 1.1.3**
+
+- Works on the WoW Forever test realm (client 1.60.2) as well as on the live realm (1.60.1).
+- The addon's name is shown in its own colour in the addon list and in the addon menu at the minimap.
+
 **Last Breath Forever 1.1.2**
 
 - Solo: the seconds rarely jump up for a moment after your hits any more, and with a wand they no longer dip at each shot.
