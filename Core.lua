@@ -432,7 +432,7 @@ end
 local function Clear(t, why)
   if t.hit then Log("x", t.id, why) end -- a count ends, and what ended it
   t.guid, t.hit, t.lastHit, t.hits = nil, nil, nil, 0
-  t.paused, t.workedAt = 0, nil
+  t.paused, t.workedAt, t.healthAt = 0, nil, nil
   t.away, t.dead = nil, nil
   for _, g in ipairs(t.gates) do g:SetAlpha(0) end
   -- only a unit known to be out of combat may count as full (when the game does not say:
@@ -1496,11 +1496,13 @@ local function Prepare(j)
     return false
   end
   local now = GetTime()
-  -- solo: the health the game shows follows a hit by up to HOLD seconds; meanwhile the new hit
-  -- with the old health would make the seconds jump up, so the frames keep what they show (the
-  -- old hits with the old health). Not when a frame shows nothing of this count yet, and not
-  -- for longer than HOLD_MOST: hits that come quicker than that still move the number
-  if not cycleForced and t.lastHit and now - t.lastHit < HOLD and t.workedAt and now - t.workedAt < HOLD_MOST
+  -- solo: the health the game shows follows a hit by up to HOLD seconds, and for some hits the
+  -- health moves first and the hit comes later; meanwhile new hits with old health or new health
+  -- with old hits would make the seconds jump, so the frames keep what they show. Not when a
+  -- frame shows nothing of this count yet, and not for longer than HOLD_MOST: hits that come
+  -- quicker than that still move the number
+  local moved = (t.lastHit and now - t.lastHit < HOLD) or (t.healthAt and now - t.healthAt < HOLD)
+  if not cycleForced and moved and t.workedAt and now - t.workedAt < HOLD_MOST
       and not Grouped() then
     local all = true
     for i = 1, j.n do if j.views[i].shows ~= t.hit then all = false break end end
@@ -1908,13 +1910,16 @@ local function OnEvent(_, event, a1)
           and action == "WOUND" then PlateHit(u) end
     end)
     pcall(pf.RegisterEvent, pf, "UNIT_COMBAT")
-    -- the log: when the game says the target's or the focus's health changed (the time only)
+    -- when the game says the target's or the focus's health changed: every count that unit's
+    -- frames can show notes the time (for the hold), and the log the time only
     local hf = CreateFrame("Frame")
     hf:SetScript("OnEvent", function(_, e, u)
       if e == "UNIT_HEALTH" and (u == "target" or u == "focus") then
+        local now = GetTime()
+        local own = u == "target" and cur or focusTrack
+        for _, t in ipairs({ own, platesOf[u], chosen[u] }) do if t and t.hit then t.healthAt = now end end
         -- (logged only for a unit that is counted: not the health of friends)
-        local t = u == "target" and cur or u == "focus" and focusTrack
-        if logOn and t and t.hit then LogHit(u == "target" and "ut" or "uf", GetTime()) end
+        if logOn and own and own.hit then LogHit(u == "target" and "ut" or "uf", now) end
       end
     end)
     if not pcall(hf.RegisterUnitEvent, hf, "UNIT_HEALTH", "target", "focus") then pcall(hf.RegisterEvent, hf, "UNIT_HEALTH") end

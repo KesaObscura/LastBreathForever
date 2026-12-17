@@ -2483,6 +2483,69 @@ test("solo: health later than 0.4 s after the hit: the seconds rise for about on
   end
 end)
 
+-- wand shots: the health moves and the game says so `lead` s before the hit's event (in the game
+-- 0.02-0.45 s, median 0.26); the health read follows the word after `lag`; a hit every 2 s, 4 %
+-- each; every second shot a spell instead (its word comes with the hit) when `mixed`; the seconds
+-- in every frame from the 6th shot on, the frames between the word and the hit included.
+-- plateFirst: the enemy's nameplate counted its first 3 shots before it became the target, so
+-- the target frame shows the nameplate's count
+local function wandFrames(lead, lag, mixed, plateFirst)
+  local ns = fresh({ db = { limit = 0 }, cycle = true, setup = function(m) m.lag, m.step = lag, 1 / 60 end })
+  local e = M.target
+  if plateFirst then e = mob("a") M.showPlate(1, e) end
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  local byHit = {}
+  for i = 1, 12 do
+    local list = {}
+    if plateFirst and i == 4 then M.target, M.hp = e, e.hp M.fire("PLAYER_TARGET_CHANGED") end
+    if e == M.target then M.hp = M.hp - 0.04 e.hp = M.hp else e.hp = e.hp - 0.04 end
+    local n = 0
+    if mixed and i % 2 == 0 then
+      M.hit(e)
+    else
+      if e.wasHit and e.seenHp then e.lagHp, e.lagUntil = e.seenHp, M.now + M.lag end
+      e.seenHp, e.wasHit = e.hp, true
+      M.healthWord(e)
+      n = math.floor(lead * 60 + 0.5)
+      for f = 1, n do M.tick(1 / 60, 0) list[f] = seconds(ns) end
+      M.combatWord(e)
+    end
+    -- the shot's moment drifts against the 0.4 s cycle
+    for f = n + 1, 120 + (i % 5) do M.tick(1 / 60, 0) list[f] = seconds(ns) end
+    if i >= 6 then byHit[#byHit + 1] = list end
+  end
+  return byHit
+end
+
+test("solo, wand: the health moves before the hit's event: no dip, no jump up", function()
+  for _, lead in ipairs({ 0.05, 0.15, 0.26, 0.37 }) do
+    for _, lag in ipairs({ 0, 0.2 }) do
+      local up, down = steps(wandFrames(lead, lag))
+      assert(up == 0 and down <= 1, string.format("health %.2f s before the hit, read %.1f s after: +%d / -%d", lead, lag, up, down))
+    end
+  end
+  -- the target frame shows the count its nameplate began
+  local up, down = steps(wandFrames(0.26, 0.2, false, true))
+  assert(up == 0 and down <= 1, "the nameplate's count in the target frame: +" .. up .. " / -" .. down)
+  -- wand and spells by turns: never up, so no dip that comes back (a spell after a wand shot
+  -- may step down by a few seconds: the wand's hit is counted later than its health)
+  local up = steps(wandFrames(0.35, 0.2, true))
+  assert(up == 0, "wand and spells by turns: +" .. up)
+end)
+
+test("solo, wand: health more than 0.4 s before the hit (not seen in the game, 0.37 s at most): a dip of 1 s at most", function()
+  -- known cost, accepted: the hold after the word on the health ends after 0.4 s
+  local ref = wandFrames(0.05, 0)
+  for _, lead in ipairs({ 0.42, 0.45 }) do
+    local with = wandFrames(lead, 0)
+    for h = 1, #with do
+      local low = 0
+      for f = 1, 120 do if with[h][f] < ref[h][f] - 1 then low = low + 1 end end
+      assert(low <= 60, string.format("health %.2f s before shot %d: too low for %d frames", lead, h + 5, low))
+    end
+  end
+end)
+
 -- the log lines of one fight: does any update keep the number (log code "k")?
 local function kept(group)
   local ns = fresh({ db = { limit = 0 }, cycle = true, setup = function(m) m.lag, m.group, m.step = 0.3, group, 1 / 60 end })
