@@ -62,7 +62,7 @@ local function mob(unit)
 end
 M.mob = mob
 -- the target's health is M.hp (the tests move it); other mobs carry their own
--- The health a hit took shows M.lag seconds after the hit's event; until then the health read is
+-- The health a hit took can be read M.lag seconds after the hit; until then the health read is
 -- the one from before the hit
 M.lag = 0.2
 M.noHealthEvent = false -- the game sends no UNIT_HEALTH (the health still follows after M.lag)
@@ -317,15 +317,10 @@ function M.tick(seconds, hpPerSecond)
   for _ = 1, steps do
     M.now = M.now + dt
     M.hp = math.max(0, M.hp - (hpPerSecond or 0) * dt)
-    -- the health a hit took is there now: the game says so for every unit name of the mob
-    local due = {}
+    -- the health a hit took can be read now
     for _, u in ipairs({ "target", "focus" }) do
       local m = mob(u)
-      if m and (m.lagUntil and M.now >= m.lagUntil - 1e-9 or due[m]) then
-        m.lagUntil = nil
-        due[m] = true
-        if not M.noHealthEvent then M.fire("UNIT_HEALTH", u) end
-      end
+      if m and m.lagUntil and M.now >= m.lagUntil - 1e-9 then m.lagUntil = nil end
     end
     M.ev.scripts.OnUpdate(M.ev, dt)
     M.runTimers()
@@ -339,7 +334,18 @@ function M.hit(m)
     if m.wasHit and m.seenHp then m.lagHp, m.lagUntil = m.seenHp, M.now + M.lag end
     m.seenHp = hpNow(m)
     m.wasHit = true
+    -- as in the game: the word on the health comes with the hit, the health read follows later
+    M.healthWord(m)
   end
+  M.combatWord(m)
+end
+-- the game says the health of a mob changed, for its target and focus unit names
+function M.healthWord(m)
+  if M.noHealthEvent then return end
+  for _, u in ipairs({ "target", "focus" }) do if mob(u) == m then M.fire("UNIT_HEALTH", u) end end
+end
+-- the game says a mob was hit, for every unit name it has
+function M.combatWord(m)
   local units = { "target", "focus" }
   for i = 1, 4 do units[#units + 1] = "boss" .. i end
   for i = 1, 20 do units[#units + 1] = "nameplate" .. i end
@@ -349,6 +355,17 @@ function M.hit(m)
       M.fire("UNIT_COMBAT", u, "WOUND")
     end
   end
+end
+-- a wand shot: the health moves and the game says so `lead` seconds before the hit's event; the
+-- health read follows the word after M.lag seconds (as for a hit)
+function M.wandHit(lead, m)
+  m = m or M.target
+  if m.wasHit and m.seenHp then m.lagHp, m.lagUntil = m.seenHp, M.now + M.lag end
+  m.seenHp = hpNow(m)
+  m.wasHit = true
+  M.healthWord(m)
+  M.tick(lead, 0)
+  M.combatWord(m)
 end
 -- a nameplate comes into view / goes away
 M.plateFrames = {}
