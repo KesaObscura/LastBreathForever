@@ -11,7 +11,8 @@ die (TTD)** for your target, your focus and every enemy on its nameplate. See **
 seconds your target has left** ("~12 s", longer times as "~2:30" or "~12 min"), live in combat:
 finish the long cast, switch targets, see which mob of a pull dies first, or save the potion and
 the cooldown for the last seconds. Solo, in a group, in dungeons, on bosses and in raids. Part of the
-Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever).
+Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever) and
+[Mooncloth Forever](https://www.curseforge.com/wow/addons/mooncloth-forever); by the same author also [VertiCrop](https://www.curseforge.com/wow/addons/verticrop).
 
 ![Time to die on every nameplate: which mob of a pull dies first](docs/images/time-to-die-on-nameplates.png)
 

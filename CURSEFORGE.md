@@ -4,7 +4,7 @@ Last Breath Forever is a time to die addon for WoW Forever: a small frame next t
 
 ![Time to die on every nameplate: which mob of a pull dies first](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/time-to-die-on-nameplates.png)
 
-*Also for WoW Forever, by the same author: [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever): never waste a mana potion in WoW Forever: the right potion, rune, mana gem or mana spell lights up when it fits your missing mana.*
+*Also for WoW Forever, by the same author: [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever): never waste a mana potion: the right potion, rune, mana gem or mana spell lights up when it fits your missing mana · [Mooncloth Forever](https://www.curseforge.com/wow/addons/mooncloth-forever): an icon on any character when one of your tailors can make Mooncloth again · [VertiCrop](https://www.curseforge.com/wow/addons/verticrop): 9:16 crop frame with Shorts, TikTok and Reels safe zones for vertical video.*
 
 *Features asked for in the comments get built. Tell us what you need: comment here or open an issue on [GitHub](https://github.com/KesaObscura/LastBreathForever/issues).*
 
