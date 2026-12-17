@@ -85,6 +85,7 @@ With the [CurseForge](https://www.curseforge.com/wow/addons/last-breath-forever)
 
 - [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever): never waste a mana potion in WoW Forever: the right potion, rune, mana gem or mana spell lights up when it fits your missing mana.
 - [VertiCrop](https://www.curseforge.com/wow/addons/verticrop): 9:16 crop frame with YouTube Shorts, TikTok and Instagram Reels safe zones in WoW Retail, every Classic and WoW Forever: lay out your UI for vertical video before you record.
+- [Mooncloth Forever](https://www.curseforge.com/wow/addons/mooncloth-forever): Mooncloth cooldown reminder for WoW Forever: an icon with the tailor's name on any character when one of your tailors can make Mooncloth again.
 
 ## Bug reports and ideas
 
