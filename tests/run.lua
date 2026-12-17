@@ -2484,7 +2484,7 @@ test("solo: health later than 0.4 s after the hit: the seconds rise for about on
 end)
 
 -- wand shots: the health moves and the game says so `lead` s before the hit's event (in the game
--- 0.02-0.45 s, median 0.26); the health read follows the word after `lag`; a hit every 2 s, 4 %
+-- 0.02-0.37 s, median 0.26); the health read follows the word after `lag`; a hit every 2 s, 4 %
 -- each; every second shot a spell instead (its word comes with the hit) when `mixed`; the seconds
 -- in every frame from the 6th shot on, the frames between the word and the hit included.
 -- plateFirst: the enemy's nameplate counted its first 3 shots before it became the target, so
@@ -2529,8 +2529,8 @@ test("solo, wand: the health moves before the hit's event: no dip, no jump up", 
   assert(up == 0 and down <= 1, "the nameplate's count in the target frame: +" .. up .. " / -" .. down)
   -- wand and spells by turns: never up, so no dip that comes back (a spell after a wand shot
   -- may step down by a few seconds: the wand's hit is counted later than its health)
-  local up = steps(wandFrames(0.35, 0.2, true))
-  assert(up == 0, "wand and spells by turns: +" .. up)
+  local up, down = steps(wandFrames(0.35, 0.2, true))
+  assert(up == 0 and down <= 3, "wand and spells by turns: +" .. up .. " / -" .. down)
 end)
 
 test("solo, wand: health more than 0.4 s before the hit (not seen in the game, 0.37 s at most): a dip of 1 s at most", function()

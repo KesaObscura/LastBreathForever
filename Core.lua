@@ -1910,14 +1910,14 @@ local function OnEvent(_, event, a1)
           and action == "WOUND" then PlateHit(u) end
     end)
     pcall(pf.RegisterEvent, pf, "UNIT_COMBAT")
-    -- when the game says the target's or the focus's health changed: every count that unit's
-    -- frames can show notes the time (for the hold), and the log the time only
+    -- when the game says the target's or the focus's health changed: the unit's own count and its
+    -- nameplate's (the frame may show either) note the time (for the hold), and the log the time only
     local hf = CreateFrame("Frame")
     hf:SetScript("OnEvent", function(_, e, u)
       if e == "UNIT_HEALTH" and (u == "target" or u == "focus") then
         local now = GetTime()
         local own = u == "target" and cur or focusTrack
-        for _, t in ipairs({ own, platesOf[u], chosen[u] }) do if t and t.hit then t.healthAt = now end end
+        for _, t in ipairs({ own, platesOf[u] }) do if t and t.hit then t.healthAt = now end end
         -- (logged only for a unit that is counted: not the health of friends)
         if logOn and own and own.hit then LogHit(u == "target" and "ut" or "uf", now) end
       end
