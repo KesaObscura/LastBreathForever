@@ -109,6 +109,22 @@ test("the version in the TOC is the version in the code", function()
   assert(ns.BUILD == nil and ns.VERSION_TEXT == ns.VERSION)
 end)
 
+test("TOC: live client and the 1.60.2 test server, the name in the addon's colour", function()
+  local toc = io.open(root .. "LastBreathForever.toc"):read("*a")
+  local iface = toc:match("\n## Interface: ([^\r\n]+)") or toc:match("^## Interface: ([^\r\n]+)")
+  assert(iface == "16001, 16002", "Interface: " .. tostring(iface))
+  assert(select(2, toc:gsub("## Interface:", "")) == 1, "one Interface line")
+  assert(select(2, toc:gsub("\n## Title:", "")) == 1, "one Title line")
+  local title = toc:match("\n## Title: ([^\r\n]+)")
+  assert(title == "|cffd650f0Last Breath Forever|r", "Title: " .. tostring(title))
+  -- the colour is the chat prefix's, and no localized title is left white
+  local src = io.open(root .. "Core.lua"):read("*a")
+  assert(src:find("|cffd650f0Last Breath Forever|r", 1, true), "chat prefix colour")
+  for loc, t in toc:gmatch("\n## Title%-(%a%a%a%a): ([^\r\n]+)") do
+    assert(t:find("^|cffd650f0") and t:find("|r$"), "Title-" .. loc .. " coloured")
+  end
+end)
+
 test("nothing shows before three hits and two seconds", function()
   local ns = fresh()
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")

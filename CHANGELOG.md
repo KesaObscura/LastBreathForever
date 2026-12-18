@@ -1,3 +1,8 @@
+**Last Breath Forever 1.1.3**
+
+- Also loads on the WoW Forever 1.60.2 test server (PTR) without being marked out of date
+- The name *Last Breath Forever* in the addon list and the addon menu is now purple, like the name in the chat
+
 **Last Breath Forever 1.1.2**
 
 - Solo: the seconds rarely jump up for a moment after your hits any more, and with a wand they no longer dip at each shot.

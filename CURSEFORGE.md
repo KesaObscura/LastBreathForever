@@ -4,7 +4,7 @@ Last Breath Forever is a time to die addon for WoW Forever: a small frame next t
 
 ![Time to die on every nameplate: which mob of a pull dies first](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/time-to-die-on-nameplates.png)
 
-*Also for WoW Forever, by the same author: [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever): never waste a mana potion in WoW Forever: the right potion, rune, mana gem or mana spell lights up when it fits your missing mana.*
+*Also for WoW Forever, by the same author: [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever): never waste a mana potion: the right potion, rune, mana gem or mana spell lights up when it fits your missing mana · [Mooncloth Forever](https://www.curseforge.com/wow/addons/mooncloth-forever): an icon on any character when one of your tailors can make Mooncloth again · [VertiCrop](https://www.curseforge.com/wow/addons/verticrop): 9:16 crop frame with Shorts, TikTok and Reels safe zones for vertical video.*
 
 *Features asked for in the comments get built. Tell us what you need: comment here or open an issue on [GitHub](https://github.com/KesaObscura/LastBreathForever/issues).*
 
@@ -66,7 +66,7 @@ Three columns, target, focus and nameplates (the focus frame and the nameplates 
 
 ### Which time to die (TTD) addon works in WoW Forever?
 
-Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1), no other addons needed.
+Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1, also the 1.60.2 test server), no other addons needed.
 
 ### How do I see when a boss will die in WoW Forever?
 
@@ -94,7 +94,7 @@ The first seconds of a pull say too little (the tank alone, then the group). A n
 
 ### Does it work in WoW Classic Era, Hardcore or retail?
 
-No. It is made for World of Warcraft: Forever (client 1.60.1) and its addon rules.
+No. It is made for World of Warcraft: Forever (client 1.60.1 and the 1.60.2 test server) and its addon rules.
 
 ### I switched to an add and back to the boss in a dungeon, and the number took a moment.
 
@@ -122,6 +122,7 @@ No libraries, nothing else.
 
 - [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever): never waste a mana potion in WoW Forever: the right potion, rune, mana gem or mana spell lights up when it fits your missing mana.
 - [VertiCrop](https://www.curseforge.com/wow/addons/verticrop): 9:16 crop frame with YouTube Shorts, TikTok and Instagram Reels safe zones in WoW Retail, every Classic and WoW Forever: lay out your UI for vertical video before you record.
+- [Mooncloth Forever](https://www.curseforge.com/wow/addons/mooncloth-forever): Mooncloth cooldown reminder for WoW Forever: an icon with the tailor's name on any character when one of your tailors can make Mooncloth again.
 
 ## Bug reports
 
