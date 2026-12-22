@@ -1,6 +1,6 @@
 **Last Breath Forever 1.1.4**
 
-- In dungeons the seconds are closer: on most bosses and on the enemies of a pull they read less too high, and the last seconds turn red earlier. A boss whose health falls evenly can now read a few seconds too low.
+- In dungeons the seconds are closer: on bosses and on the enemies of a pull they read too high less often, and on bosses the last seconds turn red in better time. The price: a dungeon boss whose health falls evenly from start to end now reads about a third too low, early in a long fight by more.
 - Two bosses at once: when one dies, the seconds of the other no longer drop for no reason.
 - The red "~0 s" no longer stands over an enemy that is still alive: the shortest is "~1 s".
 - In big pulls the seconds at the nameplates are renewed more often while some of the enemies have hardly been hit.

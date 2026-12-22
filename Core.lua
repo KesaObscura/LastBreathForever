@@ -15,7 +15,7 @@ local MIN_HITS = 3         -- hits on the target before an estimate shows
 local MIN_TIME = 2         -- seconds since the first hit before an estimate shows
 local GROUP = {            -- how the damage of a group goes, by where it fights
   bend = 1.5,              -- a party dungeon: it grows during the fight, the health lost goes with the
-                           -- time to this power (1 = evenly)
+  bossBend = 1.4,          -- time to this power (1 = evenly): trash, and a boss
   early = 3,               -- a boss elsewhere: seconds of the pull not counted (the tank alone)
   share = 0.6,             -- ... but at least this share of the time counts; trash in a raid: always this share
 }
@@ -1569,7 +1569,7 @@ local function Work(clock, t0)
           j.T, j.shift = T, 0
         elseif inside == "party" then
           -- a dungeon group: bosses and trash lose their health faster and faster
-          j.T, j.shift, j.bend = T, 0, GROUP.bend
+          j.T, j.shift, j.bend = T, 0, Boss(unit) and GROUP.bossBend or GROUP.bend
         elseif inside and not Boss(unit) then
           -- trash in a raid dies faster at its end than at its start (the group turns to it)
           j.T, j.shift = GROUP.share * T, 0
@@ -1949,6 +1949,8 @@ local function OnEvent(_, event, a1)
   elseif event == "PLAYER_REGEN_ENABLED" then
     inCombat = false
     Log("C-")
+    -- a boss encounter whose end was missed is over too, when the game says that none is running
+    if Bool(IsEncounterInProgress) == false then encounters = {} end
     if ns.RefreshOptions then ns.RefreshOptions() end
     CheckLine("fight")
     FightEnded()

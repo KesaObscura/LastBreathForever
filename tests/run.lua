@@ -3211,20 +3211,20 @@ end
 test("dungeon: damage that grows during the fight reads right, on trash and on bosses, all the way", function()
   for _, boss in ipairs({ false, true }) do
     for _, at in ipairs({ 14, 20, 25, 30, 36 }) do
-      local ns, left = growing(1.5, 40, at, "party", boss)
+      local ns, left = growing(boss and 1.4 or 1.5, 40, at, "party", boss)
       near(seconds(ns), left, 2, (boss and "boss" or "trash") .. " after " .. at .. " s")
     end
   end
 end)
 test("dungeon: the red comes with the seconds, also with growing damage", function()
-  assert(white((growing(1.5, 40, 25, "party", true, { limit = 0, urgent = 10, warn = 0 }))), "15 s left: white")
-  assert(red((growing(1.5, 40, 32, "party", true, { limit = 0, urgent = 10, warn = 0 }))), "8 s left: red")
+  assert(white((growing(1.4, 40, 25, "party", true, { limit = 0, urgent = 10, warn = 0 }))), "15 s left: white")
+  assert(red((growing(1.4, 40, 32, "party", true, { limit = 0, urgent = 10, warn = 0 }))), "8 s left: red")
 end)
 test("dungeon: the execute line follows the growing damage", function()
-  local ns = growing(1.5, 40, 20, "party", true, { limit = 0, execute = 20 })
-  -- 20 % left at 40 * 0.8 ^ (2 / 3) = 34.5 s
+  local ns = growing(1.4, 40, 20, "party", true, { limit = 0, execute = 20 })
+  -- 20 % left at 40 * 0.8 ^ (1 / 1.4) = 34.1 s
   local c = cell(ns)
-  near(tonumber(M.reveal(c.textE:GetText()):match("~(%d+)")), 14.5, 2, "to 20 %")
+  near(tonumber(M.reveal(c.textE:GetText()):match("~(%d+)")), 14.1, 1.5, "to 20 %")
 end)
 test("raids and the open world keep their rules: bosses less the pull, raid trash 0.6 of the time", function()
   near(seconds((growing(1, 60, 20, "raid", true))), (21 - 3) * 2, 2, "raid boss")
@@ -3257,6 +3257,18 @@ test("a reload in a boss fight: its end is still its end; /lbf check names the f
   near(seconds(ns), 0.6 * 21 * 4, 3, "trash after it")
   M.fire("ENCOUNTER_START", 1) M.fire("ENCOUNTER_START", 2) M.fire("ENCOUNTER_END", 2)
   assert(ns.db.checks[#ns.db.checks]:find("boss enc=2", 1, true), ns.db.checks[#ns.db.checks])
+end)
+test("the end of a boss fight that was missed: over with the player's fight, unless the game says it goes on", function()
+  local function after(still)
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance, m.raid = 20, "raid", true end })
+    M.fire("ENCOUNTER_START", 1)
+    M.encounter = still
+    M.combat = true M.fire("PLAYER_REGEN_DISABLED") M.combat = false M.fire("PLAYER_REGEN_ENABLED")
+    fight(20, 0.01)
+    return seconds(ns)
+  end
+  near(after(false), 0.6 * 21 * 4, 3, "trash again")
+  near(after(true), 18 * 4, 3, "still a boss fight (Feign Death)")
 end)
 test("a friend as the target: the friend's health is no news of the focus", function()
   local ns = fresh({ db = { limit = 0, focus = true } })
