@@ -2,7 +2,7 @@
 
 Last Breath Forever is a time to die addon for WoW Forever: a small frame next to your target shows **"~12 s"** (longer times as "~2:30" or "~12 min"), live in combat, and the same seconds stand **at every enemy's nameplate**. White, then yellow, then big and red in the last seconds. Finish the long cast or switch targets, see which mob of a pull dies first, keep the potion, the trinket, the cooldown or the finisher (Execute, Hammer of Wrath) for the last seconds, and see when a boss is about to go down. Solo, in a group, in dungeons, on bosses and in raids. For every class: damage dealers, tanks and healers.
 
-![Time to die on every nameplate: which mob of a pull dies first](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/time-to-die-on-nameplates.png)
+![One fight: the seconds next to the target and at its nameplate run down, yellow, then red, until it dies](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/know-when-your-target-dies.gif)
 
 *Also for WoW Forever, by the same author: [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever): never waste a mana potion: the right potion, rune, mana gem or mana spell lights up when it fits your missing mana · [Mooncloth Forever](https://www.curseforge.com/wow/addons/mooncloth-forever): an icon on any character when one of your tailors can make Mooncloth again · [VertiCrop](https://www.curseforge.com/wow/addons/verticrop): 9:16 crop frame with Shorts, TikTok and Reels safe zones for vertical video.*
 
@@ -15,6 +15,8 @@ Last Breath Forever is a time to die addon for WoW Forever: a small frame next t
 - **Joined late?** A boss you take into your target at 50 %, the next mob of a pull: it gets its seconds too, a little later, once it has lost some more health. Only an enemy that is first hit below 20 % of its health gets none (it keeps the dim sign).
 - **Time to die on nameplates:** small seconds above every enemy that is being hit, also above your target and your focus: see which mob of a pull goes down first and where to put the next cast. The same enemy shows the same number everywhere. Only for the last 30 s by default (up to 1:30), over the left end of the nameplate by default, or right of it, above it or left of it, moved to fit your nameplate addon.
 - **Boss and adds at the same time:** every enemy with a nameplate is counted from its first hit, also while it is not your target. Switch from an add to the boss and back, and the seconds are there at once. Needs the enemy nameplates switched on.
+
+![Time to die on every nameplate: which mob of a pull dies first](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/time-to-die-on-nameplates.png)
 
 ![Seconds above every enemy of a dungeon pull](https://raw.githubusercontent.com/KesaObscura/LastBreathForever/main/docs/images/every-enemy-of-the-pull.png)
 

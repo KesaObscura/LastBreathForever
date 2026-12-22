@@ -14,6 +14,8 @@ the cooldown for the last seconds. Solo, in a group, in dungeons, on bosses and 
 Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/full-mana-forever) and
 [Mooncloth Forever](https://www.curseforge.com/wow/addons/mooncloth-forever); by the same author also [VertiCrop](https://www.curseforge.com/wow/addons/verticrop).
 
+![One fight: the seconds next to the target and at its nameplate run down, yellow, then red, until it dies](docs/images/know-when-your-target-dies.gif)
+
 ![Time to die on every nameplate: which mob of a pull dies first](docs/images/time-to-die-on-nameplates.png)
 
 | Every enemy of the pull | Time to die at your target |
