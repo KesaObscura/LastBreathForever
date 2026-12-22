@@ -3,7 +3,7 @@
 -- The game works the seconds out itself and hands back a value that can only be shown.
 
 local ADDON, ns = ...
-ns.VERSION = "1.1.3"
+ns.VERSION = "1.1.4"
 -- the commit of a packaged build (filled in by git archive); nil in a checkout
 ns.BUILD = ("$Format:%h$"):match("^%x+$")
 ns.VERSION_TEXT = ns.VERSION .. (ns.BUILD and " (" .. ns.BUILD .. ")" or "")
@@ -13,8 +13,12 @@ local Skin = ns.Skin
 local TICK = 0.2
 local MIN_HITS = 3         -- hits on the target before an estimate shows
 local MIN_TIME = 2         -- seconds since the first hit before an estimate shows
-local EARLY = 3            -- a boss fight: seconds of the pull not counted (the tank alone)
-local EARLY_SHARE = 0.6    -- ... but at least this share of the time counts; trash in a dungeon or raid: always this share
+local GROUP = {            -- how the damage of a group goes, by where it fights
+  bend = 1.5,              -- a party dungeon: it grows during the fight, the health lost goes with the
+  bossBend = 1.4,          -- time to this power (1 = evenly): trash, and a boss
+  early = 3,               -- a boss elsewhere: seconds of the pull not counted (the tank alone)
+  share = 0.6,             -- ... but at least this share of the time counts; trash in a raid: always this share
+}
 local STALE = 30           -- a target met again after this long without a hit is counted anew
 local PAUSE = 4            -- no hit for this long (and four times the usual gap): the time stands still
 local HOLD, HOLD_MOST = 0.4, 0.8 -- solo: after a hit the number shown stays this long (the health the game
@@ -350,10 +354,11 @@ end
 -- the share of health at which a unit has `seconds` left, when it has been losing health
 -- evenly for T seconds since it was at `start`: the same rule the seconds themselves follow
 -- seconds = T * h / (start - h) - shift: shift > 0 when counted from the last hit (solo)
-local shift = 0
+-- bend > 1: the loss speeds up, seconds = T * ((start / (start - h)) ^ (1 / bend) - 1)
+local shift, bend = 0, 1
 local function ShareAt(seconds, T, start)
   local x = math.max(seconds + shift, 0)
-  return x * start / (x + T)
+  return start * (1 - (T / (x + T)) ^ bend)
 end
 
 -- yes below the share, no above it (yesBelow) or the other way round
@@ -405,7 +410,7 @@ local cost = { n = 0, sum = 0, max = 0 } -- milliseconds per update, for /lbf ch
 local errs = { n = 0 }                   -- errors in the update, for /lbf check
 ns.errs = errs
 local inCombat = false
-local encounter       -- the id of the running boss encounter, or nil
+local encounters = {} -- [id] = true: the boss encounters running now (two bosses can be fought at once)
 
 local trackIds = 0
 local function NewTrack(unit)
@@ -511,7 +516,7 @@ end
 -- on a boss the damage builds up over the first seconds (the tank alone, then everyone); other
 -- enemies of a group pull die too fast to wait for that
 local function Boss(unit)
-  if encounter then return true end
+  if next(encounters) then return true end
   return Plain(UnitLevel, unit) == -1 or Plain(UnitClassification, unit) == "worldboss"
 end
 -- a group of three or more (two deal damage as evenly as one: they count as solo)
@@ -519,11 +524,11 @@ local function Grouped()
   local n = Plain(GetNumGroupMembers)
   return type(n) == "number" and n > 2 and n or false
 end
--- inside a dungeon or a raid
+-- inside a dungeon ("party") or a raid ("raid"), else false
 local function Dungeon()
   local ok, _, kind = pcall(IsInInstance)
   if not ok or IsSecret(kind) then return false end
-  return kind == "party" or kind == "raid"
+  return (kind == "party" or kind == "raid") and kind
 end
 -- how much must be lost since the start before a number shows
 local function LostNeeded(unit, full, T)
@@ -1295,7 +1300,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
   -- always up to LONG: every frame of the enemy (whatever its own "Show from") reads one answer
   local upTo = LONG
   cv.ttdCurve:ClearPoints()
-  cv.ttdCurve:AddPoint(0, 0)
+  cv.ttdCurve:AddPoint(0, 1) -- never "~0 s" over an enemy that is alive
   for i = 1, #SECONDS do
     if fac[i] > 0 then cv.ttdCurve:AddPoint(start * fac[i], SECONDS[i]) end
     if SECONDS[i] > upTo then break end
@@ -1421,7 +1426,7 @@ local function ShowBand(t, k, T, cfg, long, plate)
     for i = 1, #SECONDS do
       local x = SECONDS[i] + shift
       if x > 0 then
-        local h = (T * share + x * start) / (T + x)
+        local h = start - (start - share) * (T / (T + x)) ^ bend
         if h >= 1 then break end
         if h > last + 1e-6 then cv.exeCurve:AddPoint(h, SECONDS[i]) last = h end
       end
@@ -1545,6 +1550,7 @@ local function Work(clock, t0)
       local group, inside = Grouped(), Dungeon()
       local solo = not group
       local last, hits, paused = t.lastHit, t.hits, t.paused
+      j.bend = 1
       t.workedAt = cycleAt -- the cycle's start: every job of this enemy in it counts the same
       local gap = (last - t.hit - paused) / (hits - 1)
       local u = now - last
@@ -1561,12 +1567,15 @@ local function Work(clock, t0)
         t.since = T -- the time the fight on it has lasted: how much must be lost goes by this
         if solo then
           j.T, j.shift = T, 0
+        elseif inside == "party" then
+          -- a dungeon group: bosses and trash lose their health faster and faster
+          j.T, j.shift, j.bend = T, 0, Boss(unit) and GROUP.bossBend or GROUP.bend
         elseif inside and not Boss(unit) then
-          -- trash in a dungeon dies faster at its end than at its start (the group turns to it)
-          j.T, j.shift = EARLY_SHARE * T, 0
+          -- trash in a raid dies faster at its end than at its start (the group turns to it)
+          j.T, j.shift = GROUP.share * T, 0
         else
           -- the first seconds of a pull (the tank alone) say too little
-          j.T, j.shift = math.max(T - EARLY, EARLY_SHARE * T), 0
+          j.T, j.shift = math.max(T - GROUP.early, GROUP.share * T), 0
         end
       end
       if j.T < 0.5 then j.T = 0.5 end -- (never needed while a count shows only after MIN_TIME)
@@ -1575,14 +1584,14 @@ local function Work(clock, t0)
         pcall(function()
           local who = ""
           for i = 1, ncs do who = who .. (cs[i] == views[1] and "t" or cs[i] == views[2] and "f" or "p") end
-          Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d paused=%.2f", j.T, j.shift, gap, hits, paused),
+          Log("c", t.id, who, string.format("T=%.2f shift=%.2f gap=%.3f hits=%d paused=%.2f p=%.1f", j.T, j.shift, gap, hits, paused, j.bend),
             solo and "solo" or (inside and not Boss(unit)) and "dungeon" or Boss(unit) and "boss" or "group", tostring(Plain(GetNumGroupMembers) or 0))
         end)
       end
-      shift = j.shift
+      shift, bend = j.shift, j.bend
       for i = 1, #SECONDS do
         local x = math.max(SECONDS[i] + shift, 0)
-        fac[i] = x / (x + j.T)
+        fac[i] = 1 - (j.T / (x + j.T)) ^ bend
       end
     end
     local bands = t.bands
@@ -1594,7 +1603,7 @@ local function Work(clock, t0)
         qk = qk + 1
         local k = bands[qk]
         for i = 1, ncs do cs[i] = vs[i].cells[k] end
-        shift = j.shift or 0
+        shift, bend = j.shift or 0, j.bend or 1
         if not ShowBand(t, k, j.T, j.cfg, j.long, j.plate) then failed = true break end
         if clock and qk < #bands and clock() - t0 > WORK_MS then
           return false -- go on in the next frame
@@ -1703,7 +1712,8 @@ local function Update()
       if f ~= v.anchor then Place(v) end
       if t == chosen.target or t == chosen.focus then
         AddJob(v, t)
-      elseif now - (t.lastHit or 0) > IDLE_PLATE then
+      elseif now - (t.lastHit or 0) > IDLE_PLATE or not Ready(t, true) then
+        -- (an enemy without enough hits yet takes no turn from those that show seconds)
         Attach(v, nil)
       else
         n = n + 1
@@ -1758,7 +1768,7 @@ local rate = { n = 0, at = nil, hits = 0, list = {} }
 local function RateStep()
   local now = GetTime()
   local t = cur
-  if not (inCombat and t and t.hit and (encounter or Boss("target"))) then rate.at = nil return end
+  if not (inCombat and t and t.hit and Boss("target")) then rate.at = nil return end
   if not rate.at or rate.track ~= t then rate.at, rate.track, rate.hits = now, t, t.hits return end
   if now - rate.at >= 3 and #rate.list < 60 then
     rate.list[#rate.list + 1] = t.hits - rate.hits
@@ -1776,8 +1786,8 @@ function ns.EnemyPlatesOff()
   return ok and on == false
 end
 
-local function CheckLine(why)
-  local parts = { date("%H:%M:%S"), why, "enc=" .. tostring(encounter or "-") }
+local function CheckLine(why, id)
+  local parts = { date("%H:%M:%S"), why, "enc=" .. tostring(id or next(encounters) or "-") }
   local function add(name, t)
     parts[#parts + 1] = string.format("%s[hits=%d asked=%d failed=%d]", name, t.maxHits, t.asked, t.failed)
     t.maxHits, t.asked, t.failed = 0, 0, 0
@@ -1916,8 +1926,11 @@ local function OnEvent(_, event, a1)
     hf:SetScript("OnEvent", function(_, e, u)
       if e == "UNIT_HEALTH" and (u == "target" or u == "focus") then
         local now = GetTime()
-        local own = u == "target" and cur or focusTrack
-        for _, t in ipairs({ own, platesOf[u] }) do if t and t.hit then t.healthAt = now end end
+        local own = focusTrack
+        if u == "target" then own = cur end -- nil while the target is a friend
+        local plate = platesOf[u]
+        if own and own.hit then own.healthAt = now end
+        if plate and plate.hit then plate.healthAt = now end
         -- (logged only for a unit that is counted: not the health of friends)
         if logOn and own and own.hit then LogHit(u == "target" and "ut" or "uf", now) end
       end
@@ -1936,6 +1949,8 @@ local function OnEvent(_, event, a1)
   elseif event == "PLAYER_REGEN_ENABLED" then
     inCombat = false
     Log("C-")
+    -- a boss encounter whose end was missed is over too, when the game says that none is running
+    if Bool(IsEncounterInProgress) == false then encounters = {} end
     if ns.RefreshOptions then ns.RefreshOptions() end
     CheckLine("fight")
     FightEnded()
@@ -1963,12 +1978,16 @@ local function OnEvent(_, event, a1)
     acc = TICK
     FindPlates()
   elseif event == "ENCOUNTER_START" then
-    encounter = Plain(function() return a1 end) or 0
-    Log("E+", encounter)
+    local id = Plain(function() return a1 end) or 0
+    encounters[id] = true
+    Log("E+", id)
   elseif event == "ENCOUNTER_END" then
-    CheckLine("boss")
-    encounter = nil
-    Log("E-")
+    -- only this fight is over: another boss may still be fought. An end without a readable id
+    -- ends all; one whose start was not seen ends the fight without an id (0)
+    local id = Plain(function() return a1 end)
+    CheckLine("boss", id)
+    if id == nil then encounters = {} else encounters[encounters[id] and id or 0] = nil end
+    Log("E-", id or 0)
   elseif event == "GROUP_ROSTER_UPDATE" then
     local was = group
     CheckGroup()
@@ -1978,7 +1997,7 @@ local function OnEvent(_, event, a1)
     Log("S")
   elseif event == "PLAYER_ENTERING_WORLD" then
     -- a loading screen ends an encounter whose end was missed; a reload in one keeps it
-    encounter = (Bool(IsEncounterInProgress) == true) and (encounter or 0) or nil
+    if Bool(IsEncounterInProgress) ~= true then encounters = {} elseif not next(encounters) then encounters[0] = true end
     inCombat = Bool(InCombatLockdown) == true
     if inCombat and not db.locked then ns.SetLocked(true, true) end
     ForgetAll()
