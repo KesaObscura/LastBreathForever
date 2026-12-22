@@ -204,6 +204,7 @@ function methods:SetAlpha(a) self.alpha = a end
 function methods:SetParent(p) self.parent = p end
 function methods:SetScript(k, f) self.scripts[k] = f end
 function methods:HookScript() end
+function methods:EnableMouse(v) self.mouse = v end
 function methods:GetScript(k) return self.scripts[k] end
 function methods:Show() self.shown = true end
 function methods:Hide() self.shown = false end

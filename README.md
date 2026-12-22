@@ -30,8 +30,8 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
   health in this fight. Always "about", never exact: when the damage changes a lot, the number
   follows with a delay.
 - **No number is better than a wrong one.** The seconds appear once the target has lost a few
-  percent; in a group or on a boss also after about 10 s, because the first seconds of a pull say
-  too little. Meanwhile a dim icon shows that the addon is counting; the same icon
+  percent; on a boss after about 10 s, or sooner once a fifth of its health is gone, because the
+  first seconds of a pull say too little. Meanwhile a dim icon shows that the addon is counting; the same icon
   stands in the frames of your target and your focus while more than "Show from" is left.
 - **Joined late?** A target that was already hurt gets its seconds too, a little later: once it
   has lost some more health. Only an enemy that is first hit below 20 % of its health gets none (it keeps the dim sign).
@@ -76,7 +76,7 @@ Forever series with [Full Mana Forever](https://www.curseforge.com/wow/addons/fu
 - **Which time to die (TTD) addon works in WoW Forever?** Last Breath Forever: about how many seconds your target, your focus and every enemy on its nameplate have left, live in combat. Made for the WoW Forever client (1.60.1, also the 1.60.2 test server), no other addons needed.
 - **How do I see when a boss will die in WoW Forever?** Put the boss in your target or focus: Last Breath Forever shows its seconds next to the frame, and the last seconds turn red, so you can keep the cooldown, trinket or potion for the finish.
 - **Which mob of a pull dies first?** Switch on the enemy nameplates: Last Breath Forever shows the seconds beside every enemy's nameplate that is being hit.
-- **Is it exact?** No: an estimate from the fight so far, close in the last part of a fight, off by more when the damage suddenly changes.
+- **Is it exact?** No: an estimate from the fight so far. It gets closer towards the end; on a boss it can still be several seconds off, and by more when the damage suddenly changes.
 
 ## Install
 

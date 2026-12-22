@@ -826,7 +826,7 @@ test("/lbf log: off by default; on, it writes hits, counts and rounds, no names;
   for _, c in ipairs({ "T", "f", "h", "c", "w", "C+" }) do assert(seen[c], "no line " .. c) end
   local cline
   for _, l in ipairs(ns.db.logLines) do if l:find(" c ", 1, true) then cline = l end end
-  assert(cline:find("^[%d.]+ c %d+ t T=[%d.]+ shift=[%-%d.]+ gap=[%d.]+ hits=%d+ paused=[%d.]+ %a+ %d+$"), "round line: " .. cline)
+  assert(cline:find("^[%d.]+ c %d+ t T=[%d.]+ shift=[%-%d.]+ gap=[%d.]+ hits=%d+ paused=[%d.]+ p=[%d.]+ %a+ %d+$"), "round line: " .. cline)
   -- a new target ends the old count
   local z = boss()
   z.guid = "z"
@@ -1051,9 +1051,9 @@ test("group: the number waits for 10 s and 3 %, or 20 % lost", function()
   assert(not shown(ns) and waiting(ns), "group, 6 % lost after 6 s: wait")
   for _ = 1, 5 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end     -- 89 % after 11 s
   assert(shown(ns), "after 10 s and 3 %: shown")
-  -- group trash dies faster at its end than at its start (the group turns to it): 0.6 of the
-  -- time counts. T = 11 s + one gap, 0.6 * 12 * 0.89 / 0.11 = 58 (an even rate would give 97)
-  near(seconds(ns), 58, 3, "1 % per second, group trash")
+  -- a dungeon group's damage grows: the health lost goes with time ^ 1.5. T = 11 s + one gap,
+  -- 12 * ((1 / 0.11) ^ (2 / 3) - 1) = 40 (an even rate would give 97)
+  near(seconds(ns), 40, 3, "1 % per second, group trash")
   -- a quick boss: 20 % in 5 s shows at once
   local ns2 = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
@@ -1142,7 +1142,7 @@ test("nameplates: the boss is counted while an add is the target; its seconds at
   M.fire("PLAYER_TARGET_CHANGED")
   M.tick(0.2, 0)
   assert(shown(ns), "the boss's seconds at once, from its nameplate's count")
-  near(seconds(ns), 19, 3, "boss") -- no encounter: group trash, 0.6 * 21 * 0.6 / 0.4
+  near(seconds(ns), 19, 3, "boss") -- no encounter: group trash, 21 * ((1 / 0.4) ^ (2 / 3) - 1)
   -- and back to the add (20 % left): its seconds at once too, also in a dungeon
   M.target, M.hp = add, add.hp
   M.fire("PLAYER_TARGET_CHANGED")
@@ -2674,10 +2674,10 @@ test("in a group the game's word on the health changes nothing", function()
 end)
 
 test("a boss fight left through a loading screen is over; a reload during one keeps it", function()
-  -- a dungeon group, trash pulled after the loading screen: counted as trash unless the game says
+  -- a raid, trash pulled after the loading screen: counted as trash unless the game says
   -- the boss fight goes on
   local function after(loading, still)
-    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance = 5, "party" end })
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance, m.raid = 20, "raid", true end })
     if loading then
       M.fire("ENCOUNTER_START", 600)
       M.encounter = still
@@ -2688,7 +2688,7 @@ test("a boss fight left through a loading screen is over; a reload during one ke
   end
   local trash = after(false)
   local boss = (function()
-    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance = 5, "party" end })
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance, m.raid = 20, "raid", true end })
     M.fire("ENCOUNTER_START", 600)
     fight(20, 0.01)
     return seconds(ns)
@@ -2809,7 +2809,7 @@ test("in a party outside a dungeon the even damage of one or two players is not 
   local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 m.instance = "party" end })
   M.combat = true M.fire("PLAYER_REGEN_DISABLED")
   local left = steady(25, 0.02)
-  near(seconds(ns), 0.6 * 26 * 0.5 / 0.5, 2, "dungeon trash")
+  near(seconds(ns), 26 * (2 ^ (2 / 3) - 1), 2, "dungeon trash")
 end)
 
 test("open world: a target left while the group goes on hitting it reads right when it is met again", function()
@@ -3038,6 +3038,270 @@ test("the focus's count says whether the target that was left was hit meanwhile"
   local left = leftAndBack(a, 20, 12, false)
   local sec = seconds(ns)
   assert(sec and sec > 1.15 * left, "no witness in a group: the time away stays in: " .. tostring(sec) .. " for " .. left)
+end)
+
+-- rules and controls that no test above holds
+local function waitSign(cells) for _, c in ipairs(cells) do if M.visible(c.waitIcon) or M.visible(c.waitText) then return true end end return false end
+test("a boss fight that ended: the enemies pulled after it follow the other enemies' rule again", function()
+  local function run(enc)
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance = 5, "party" end })
+    if enc then M.fire("ENCOUNTER_START", 600) M.fire("ENCOUNTER_END", 600) end
+    fight(20, 0.01) return seconds(ns)
+  end
+  near(run(true), run(false), 1, "after the end")
+end)
+test("focus and nameplates: a reset or the end of the fight forgets their counts", function()
+  local ns = fresh({ db = { limit = 0, focus = true } })
+  local a, f = mob("a"), mob("f")
+  M.showPlate(1, a) M.focus = f M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 6 do a.hp = a.hp - 0.02 M.hit(a) f.hp = f.hp - .02 M.hit(f) M.tick(1, 0) end
+  a.evaded, f.evaded = true, true
+  M.tick(4, 0)
+  assert(not ns.focusTrack.hit, "focus evaded") assert(not ns.plateTracks.nameplate1.hit, "plate evaded")
+  a.evaded, f.evaded = nil, nil
+  M.hit(a) M.hit(f)
+  M.combat = false M.fire("PLAYER_REGEN_ENABLED")
+  assert(not ns.focusTrack.hit, "focus end")
+end)
+test("a loading screen forgets every count; the end of the player's fight keeps those still fighting", function()
+  local ns = fresh({ db = { limit = 0, focus = true } })
+  local a, f = mob("a"), mob("f") a.fighting, f.fighting = true, true
+  M.showPlate(1, a) M.focus = f M.fire("PLAYER_FOCUS_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 6 do M.hit(a) M.hit(f) M.tick(1, 0) end
+  M.combat = false M.fire("PLAYER_REGEN_ENABLED")
+  assert(ns.focusTrack.hit and ns.plateTracks.nameplate1.hit, "feign: still fighting, kept")
+  M.fire("PLAYER_ENTERING_WORLD")
+  assert(not ns.focusTrack.hit, "focus world") assert(not ns.plateTracks.nameplate1.hit, "plate world")
+end)
+test("a boss known by its level or class alone waits like a boss", function()
+  for _, x in ipairs({ { -1, "elite" }, { 60, "worldboss" } }) do
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group = 5 end })
+    M.target.level, M.target.class = x[1], x[2]
+    M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+    for _ = 1, 8 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end
+    assert(not shown(ns), "9 % in 8 s: wait")
+    for _ = 1, 4 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end
+    assert(shown(ns), "12 s: shown")
+  end
+end)
+test("'Only elites and bosses' lets rares, world bosses and skulls through", function()
+  for _, x in ipairs({ { 20, "rare" }, { 20, "rareelite" }, { 20, "worldboss" }, { -1, "normal" } }) do
+    local ns = fresh({ db = { elite = true } })
+    M.target.level, M.target.class = x[1], x[2]
+    fight(6, 0.05) assert(shown(ns), x[1] .. x[2])
+  end
+end)
+test("dungeon: an enemy already hurt needs 10 % lost before a number", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance = 5, "party" end })
+  M.target.fighting, M.hp = true, 0.6
+  M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 6 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end
+  assert(not shown(ns), "6 % lost")
+  for _ = 1, 8 do M.hp = M.hp - 0.01 M.hit() M.tick(1, 0) end
+  assert(shown(ns), "14 % lost")
+end)
+test("a nameplate never shows the counting sign; heals are no hits", function()
+  local ns = fresh({ db = { limit = 0, plateSame = true } })
+  local a = mob("a") M.showPlate(1, a) M.showPlate(2, mob("z"))
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 8 do a.hp = a.hp - 0.004 M.hit(a) M.tick(1, 0) assert(not waitSign(ns.plateViews.nameplate1.cells), "sign") end
+  for _ = 1, 8 do M.fire("UNIT_COMBAT", "nameplate2", "HEAL") end
+  assert(ns.plateTracks.nameplate2.hits == 0, "heal counted")
+end)
+test("a nameplate of an enemy first hit below 20 % shows no sign", function()
+  local ns = fresh({ db = { limit = 0, plateSame = true } })
+  local a = mob("a") a.hp = .15 a.fighting = true M.showPlate(1, a)
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 8 do a.hp = a.hp - 0.004 M.hit(a) M.tick(1, 0) assert(not waitSign(ns.plateViews.nameplate1.cells), "sign") end
+end)
+test("nameplates off: counts and frames are let go; a nameplate added twice is one", function()
+  local ns = fresh({ db = { limit = 0 } })
+  M.showPlate(1, mob("a")) M.showPlate(1, mob("b"))
+  local n = 0 for _ in pairs(ns.plateViews) do n = n + 1 end assert(n == 1)
+  ns.db.plates = false ns.Apply()
+  assert(next(ns.plateTracks) == nil and next(ns.plateViews) == nil, "still followed")
+end)
+test("the game not saying whether the target fights: it is not taken for full", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.noCombatInfo = true end })
+  fight(3, 0.02)
+  assert(not M.visible(ns.targetSlots[1].gates[1]) , "full band used")
+  for _, t in ipairs(ns.targetSlots) do if t.hit then assert(M.reveal(t.gates[1].alpha) == 0, "full band") end end
+end)
+test("even damage, 180 s left: about ~3:00", function()
+  local ns = fresh({ db = { limit = 0 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  -- group-free, even: T = n, left = n*h/(1-h)
+  for _ = 1, 20 do M.hp = M.hp - 0.005 M.hit() M.tick(1, 0) end   -- 90 %: 180 s left
+  M.now = M.now - 1 M.tick(1.2, 0)
+  local s = seconds(ns) near(s, 180, 5, "~3:00")
+end)
+test("settings window: boxes, reset, language list, close, Esc and lock do what they say", function()
+  local ns = fresh() ns.ToggleOptions() local win = ns.optionsWindow local w = win.widgets
+  local function click(cb, v) cb:SetChecked(v) cb.scripts.OnClick(cb) end
+  click(w.leftRows[13], true) assert(ns.db.elite == true, "elite") w.leftRows[13].Refresh() assert(w.leftRows[13]:GetChecked())
+  click(w.leftRows[10], false) assert(ns.db.icon == false, "icon")
+  click(w.allPlates, false) assert(ns.db.allPlates == false, "allPlates")
+  ns.db.point, ns.db.focusPoint = { 1, 2 }, { 3, 4 }
+  w.reset.scripts.OnClick(w.reset) assert(not ns.db.point and not ns.db.focusPoint, "reset")
+  w.lang.scripts.OnClick(w.lang) assert(w.lang.list:IsShown(), "list opens")
+  w.lang.rows[4].scripts.OnClick(w.lang.rows[4]) assert(ns.db.language == ns.LANGUAGES[3].code, "row picks")
+  win = ns.optionsWindow
+  win.close.scripts.OnClick(win.close) assert(not win:IsShown(), "close")
+  local esc for _, n in ipairs(UISpecialFrames) do if _G[n] == win then esc = true end end assert(esc, "Esc")
+  ns.SetLocked(false, true) win.widgets.lock.scripts.OnClick(win.widgets.lock) assert(ns.db.locked, "lock")
+end)
+test("eight targets of one fight are remembered", function()
+  local ns = fresh({ db = { limit = 0 } })
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  local ms = {}
+  for i = 1, 8 do local a = mob("g" .. i) ms[i] = a M.target, M.hp = a, 1 M.fire("PLAYER_TARGET_CHANGED")
+    for _ = 1, 3 do a.hp = a.hp - .04 M.hp = a.hp M.hit(a) M.tick(1, 0) end end
+  M.target, M.hp = ms[2], ms[2].hp M.fire("PLAYER_TARGET_CHANGED") M.tick(.2, 0)
+  M.hit(ms[2]) M.tick(.4,0) assert(shown(ns), "second of eight still known")
+end)
+test("the text of the last seconds is red, the usual one white", function()
+  local ns = fresh() local u, n = ns.cells[1].textU.textColor, ns.cells[1].textN.textColor
+  assert(u[2] < .5 and n[2] == 1)
+end)
+test("/lbf check: the cost and the counters start anew with every line", function()
+  local ms = 0 debugprofilestop = function() ms = ms + .5 return ms end
+  local ns = fresh() fight(6, .05)
+  M.combat = false M.fire("PLAYER_REGEN_ENABLED")
+  local a = ns.db.checks[#ns.db.checks]
+  assert(a:find("ms%[avg="), a)
+  assert(a:match("target%[hits=6 asked=(%d+)") ~= "0", a)
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED") M.combat = false M.fire("PLAYER_REGEN_ENABLED")
+  local b = ns.db.checks[#ns.db.checks]
+  assert(not b:find("ms%["), b) debugprofilestop = nil
+end)
+test("a kept count shared by target and focus: a hit counts once", function()
+  local ns = fresh({ db = { limit = 0, focus = true }, setup = function(m) m.secretGuid = true end })
+  local a = mob("a") M.showPlate(1, a)
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 4 do a.hp = a.hp - .03 M.hit(a) M.tick(1, 0) end
+  M.target, M.hp, M.focus = a, a.hp, a M.fire("PLAYER_TARGET_CHANGED") M.fire("PLAYER_FOCUS_CHANGED")
+  M.hidePlate(1)
+  local t = ns.views[1].track M.tick(.4, 0) t = ns.views[1].track
+  local h = t.hits M.hp = M.hp - .03 a.hp = M.hp M.hit(a)
+  assert(t.hits == h + 1, "hits " .. h .. " -> " .. t.hits)
+end)
+test("locked frames take no mouse", function()
+  local ns = fresh({ db = { focus = true } }) M.showPlate(1, mob("a")) ns.Apply()
+  assert(ns.hud.mouse == false, "hud " .. tostring(ns.hud.mouse)) assert(ns.plateViews.nameplate1.hud.mouse == false, "plate")
+end)
+test("a saved place broken inside and a size out of range go back to the default", function()
+  local ns = fresh({ db = { scale = 40, point = { "a", 2 }, checks = "x" } })
+  assert(ns.db.scale == 1 and ns.db.point == nil and type(ns.db.checks) == "table")
+end)
+-- 1.1.4: a group in a party dungeon; several boss fights at once
+-- a dungeon or raid group on one enemy whose health lost goes with time ^ p, dead after `life` s
+local function growing(p, life, at, where, boss, cfg)
+  local ns = fresh({ db = cfg or { limit = 0 }, setup = function(m) m.group, m.instance, m.raid = 5, where, where == "raid" end })
+  if boss then M.fire("ENCOUNTER_START", 600) end
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for i = 1, at do
+    M.hp = 1 - (i / life) ^ p
+    M.hit() M.tick(1, 0)
+  end
+  return ns, life - at
+end
+test("dungeon: damage that grows during the fight reads right, on trash and on bosses, all the way", function()
+  for _, boss in ipairs({ false, true }) do
+    for _, at in ipairs({ 14, 20, 25, 30, 36 }) do
+      local ns, left = growing(1.5, 40, at, "party", boss)
+      near(seconds(ns), left, 2, (boss and "boss" or "trash") .. " after " .. at .. " s")
+    end
+  end
+end)
+test("dungeon: the red comes with the seconds, also with growing damage", function()
+  assert(white((growing(1.5, 40, 25, "party", true, { limit = 0, urgent = 10, warn = 0 }))), "15 s left: white")
+  assert(red((growing(1.5, 40, 32, "party", true, { limit = 0, urgent = 10, warn = 0 }))), "8 s left: red")
+end)
+test("dungeon: the execute line follows the growing damage", function()
+  local ns = growing(1.5, 40, 20, "party", true, { limit = 0, execute = 20 })
+  -- 20 % left at 40 * 0.8 ^ (2 / 3) = 34.5 s
+  local c = cell(ns)
+  near(tonumber(M.reveal(c.textE:GetText()):match("~(%d+)")), 14.5, 2, "to 20 %")
+end)
+test("raids and the open world keep their rules: bosses less the pull, raid trash 0.6 of the time", function()
+  near(seconds((growing(1, 60, 20, "raid", true))), (21 - 3) * 2, 2, "raid boss")
+  near(seconds((growing(1, 60, 20, "raid", false))), 0.6 * 21 * 2, 2, "raid trash")
+  near(seconds((growing(1, 60, 20, "none", true))), (21 - 3) * 2, 2, "world boss")
+end)
+test("two bosses at once: the end of one leaves the other a boss; the last end is the end", function()
+  local function run(events, done)
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance, m.raid = 20, "raid", true end })
+    for _, e in ipairs(events) do M.fire(e[1] and "ENCOUNTER_START" or "ENCOUNTER_END", e[2]) end
+    fight(20, 0.01)
+    return seconds(ns)
+  end
+  local boss, trash = run({ { true, 1 } }), run({})
+  assert(boss > trash + 5, "the rules differ: " .. boss .. " / " .. trash)
+  near(run({ { true, 1 }, { true, 2 }, { false, 1 } }), boss, 1, "one of two is over")
+  near(run({ { true, 1 }, { true, 2 }, { false, 2 } }), boss, 1, "the other of two is over")
+  near(run({ { true, 1 }, { true, 2 }, { false, 2 }, { false, 1 } }), trash, 1, "both are over")
+  near(run({ { true, 1 }, { false, 7 } }), boss, 1, "an end of a fight never seen")
+  near(run({ { true, 1 }, { true, 2 }, { false, M.secret(1) } }), trash, 1, "an end without a readable id ends all")
+  near(run({ { true, M.secret(1) }, { false, 1 } }), trash, 1, "a start without a readable id")
+end)
+test("a reload in a boss fight: its end is still its end; /lbf check names the fight that ended", function()
+  local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance, m.raid = 20, "raid", true end })
+  M.encounter = true
+  M.fire("PLAYER_ENTERING_WORLD")
+  M.fire("ENCOUNTER_END", 600)
+  assert(ns.db.checks[#ns.db.checks]:find("boss enc=600", 1, true), ns.db.checks[#ns.db.checks])
+  fight(20, 0.01)
+  near(seconds(ns), 0.6 * 21 * 4, 3, "trash after it")
+  M.fire("ENCOUNTER_START", 1) M.fire("ENCOUNTER_START", 2) M.fire("ENCOUNTER_END", 2)
+  assert(ns.db.checks[#ns.db.checks]:find("boss enc=2", 1, true), ns.db.checks[#ns.db.checks])
+end)
+test("a friend as the target: the friend's health is no news of the focus", function()
+  local ns = fresh({ db = { limit = 0, focus = true } })
+  local f = mob("f") M.focus = f M.fire("PLAYER_FOCUS_CHANGED")
+  M.target.hostile = false M.fire("PLAYER_TARGET_CHANGED")
+  M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+  for _ = 1, 4 do f.hp = f.hp - 0.04 M.hit(f) M.tick(1, 0) end
+  local was = ns.focusTrack.healthAt
+  M.tick(0.5, 0)
+  M.fire("UNIT_HEALTH", "target")
+  assert(ns.focusTrack.healthAt == was, "the friend's health was booked on the focus")
+  M.fire("UNIT_HEALTH", "focus")
+  assert(ns.focusTrack.healthAt == M.now, "its own health is")
+end)
+test("an enemy that is alive never shows ~0 s", function()
+  local ns = fresh({ db = { limit = 0 } })
+  fight(19, 0.05)
+  M.hp = 0.001
+  M.hit()
+  for _ = 1, 12 do
+    M.tick(0.2, 0)
+    local s = seconds(ns)
+    assert(not s or s >= 1, "shown: " .. tostring(s))
+  end
+  assert(seconds(ns) == 1, "about 1 s: " .. tostring(seconds(ns)))
+end)
+test("a big pull: enemies without enough hits take no turn from those that show seconds", function()
+  local function most(extra)
+    local ns = fresh({ db = { limit = 0 }, setup = function(m) m.group, m.instance = 5, "party" end })
+    local ms = {}
+    for i = 1, 2 + extra do ms[i] = mob("m" .. i) M.showPlate(i, ms[i]) end
+    M.combat = true M.fire("PLAYER_REGEN_DISABLED")
+    for i = 3, 2 + extra do M.hit(ms[i]) end
+    local wait, last, longest = 0, nil, 0
+    for n = 1, 60 do
+      for i = 1, 2 do ms[i].hp = ms[i].hp - 0.012 M.hit(ms[i]) end
+      if n % 10 == 0 then for i = 3, 2 + extra do if n <= 30 then M.hit(ms[i]) end end end
+      M.tick(0.2, 0)
+      local a = ns.plateTracks.nameplate1.asked
+      if a ~= last then wait, last = 0, a else wait = wait + 0.2 end
+      if n > 25 and n <= 40 and wait > longest then longest = wait end
+    end
+    return longest
+  end
+  assert(most(8) <= most(0) + 0.21, "waits " .. most(8) .. " s, alone " .. most(0) .. " s")
 end)
 
 for _, t in ipairs(tests) do

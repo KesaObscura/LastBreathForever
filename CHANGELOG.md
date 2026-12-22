@@ -1,3 +1,11 @@
+**Last Breath Forever 1.1.4**
+
+- In dungeons the seconds are closer: on most bosses and on the enemies of a pull they read less too high, and the last seconds turn red earlier. A boss whose health falls evenly can now read a few seconds too low.
+- Two bosses at once: when one dies, the seconds of the other no longer drop for no reason.
+- The red "~0 s" no longer stands over an enemy that is still alive: the shortest is "~1 s".
+- In big pulls the seconds at the nameplates are renewed more often while some of the enemies have hardly been hit.
+- Fixed: with a friend as your target, a change of the friend's health could hold up the seconds of your focus for a moment.
+
 **Last Breath Forever 1.1.3**
 
 - Also loads on the WoW Forever 1.60.2 test server (PTR) without being marked out of date
@@ -9,7 +17,7 @@
 
 **Last Breath Forever 1.1.1**
 
-- In dungeons and raids the seconds are closer: on bosses and on the enemies of a pull they no longer read too high for most of the fight.
+- In dungeons the seconds are closer: on bosses and on the enemies of a pull they no longer read too high for most of the fight.
 - A pause in the fight (crowd control, an enemy out of reach, everyone on another enemy) no longer pushes the seconds up: after a few seconds without a hit they stand still, and when the hits come back they go on from there.
 - Solo: the seconds no longer jump up for a moment at each hit, and when your next hit is late they stand still instead of running down and jumping back up.
 - The frames of your target and your focus are no longer empty in a fight: a dim sign shows while more than "Show from" is left, and for an enemy first hit below 20 % of its health.
